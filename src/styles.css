@@ -710,3 +710,11 @@ body.focus-open .fab,body.has-livebar .fab{display:none}
 
 .bm-legend small.bm-range{flex-basis:auto;margin:0;font-size:11px}
 
+
+.f-done-ready{padding:16px;margin-bottom:16px;border:1px solid var(--accent-line);border-radius:var(--r-lg,18px);background:var(--soft);color:var(--text)}
+.f-done-ready p{margin:0 0 12px}
+#fEnd.done-ready{--fill:var(--accent);--bd:var(--accent);color:var(--accent-ink)}
+.session-warning{border:1px solid var(--warn);border-radius:12px;background:var(--warnsoft)}
+.session-warning span{font-size:.8em}
+.session-duration{padding:16px 0;border-bottom:1px solid var(--line)}
+.session-duration .row{margin-top:12px}

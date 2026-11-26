@@ -1,4 +1,7 @@
 export default {
+  auto_finished: "Hareketsiz antrenman otomatik bitirildi: {dur}.",
+  auto_closed: "Boş antrenman hareketsizlik nedeniyle kapatıldı.",
+  targets_done: "Tüm setler tamamlandı! İstersen ekstra set ekleyebilirsin.",
   rir: "RIR",
   side_left: "Sol",
   side_right: "Sağ",

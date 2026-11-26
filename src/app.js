@@ -7,7 +7,7 @@ import { refreshEquipmentViews } from "./app/equipment.js";
 import { keepAwake, restoreNav } from "./app/ui.js";
 import { refreshDatalist, resetEditor, restoreDraft } from "./app/log.js";
 import { resetProgEditor } from "./app/programs.js";
-import { renderLiveBar } from "./app/live.js";
+import { checkStaleWorkout, renderLiveBar } from "./app/live.js";
 import { setTDur } from "./app/tools.js";
 import { calOn, renderCalStatus, renderSyncStatus, runCal, runSync, sync, syncCanRun } from "./app/cloud.js";
 import { maybeOnboard } from "./app/settings.js";
@@ -34,6 +34,7 @@ load(); refreshEquipmentViews(); setTDur(state.rest || 90); refreshDatalist();
 $("#logDate").value = ymd(new Date());
 if (!restoreDraft()) resetEditor();
 resetProgEditor();
+checkStaleWorkout();
 if (state.live) { state.live.items ||= []; state.live.idx ||= 0; keepAwake(true); }
 // v3.1: süreli hareketlerde eskiden "tekrar" alanına yazılan saniyeleri sec alanına taşı
 { let moved = 0; state.entries.forEach(e => { if (isTimed(e.ex)) e.sets.forEach(x => { if (x.sec == null && +x.r > 0) { x.sec = +x.r; x.r = 0; delete x.rir; moved++; } }); }); if (moved) save(); }

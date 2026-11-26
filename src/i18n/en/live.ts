@@ -1,4 +1,7 @@
 export default {
+  auto_finished: "Inactive workout automatically finished: {dur}.",
+  auto_closed: "Empty workout closed due to inactivity.",
+  targets_done: "All sets completed! You can still add extra sets.",
   rir: "RIR",
   side_left: "Left",
   side_right: "Right",

@@ -1,4 +1,9 @@
 export default {
+  edit_duration: "Seans sürelerini düzenle",
+  long_duration: "6 saatten uzun seans",
+  session_minutes: "Seans {n}: süre (1–720 dakika)",
+  delete_duration: "Süreyi Sil",
+  confirm_delete_duration: "Yalnızca bu seansın süre kaydı silinsin mi? Set kayıtları korunacak.",
   count_workouts: "{n} antrenman",
   count_workouts_one: "{n} antrenman",
   count_planned: "{n} planlı",

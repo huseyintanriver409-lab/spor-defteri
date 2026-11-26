@@ -3,9 +3,9 @@ import { programName } from "../core/programs.ts";
 import { mondayOf, niceDate, pad, ymd } from "../core/dates.ts";
 import { work } from "../core/training.ts";
 import { plannedOn } from "../core/calendar.ts";
-import { $, esc, ic, state } from "./store.js";
+import { $, ask, esc, ic, save, state } from "./store.js";
 import { durText, goalDates, isSport, visiblePrograms } from "./exercises.js";
-import { segState, showTab } from "./ui.js";
+import { closeSheet, openSheet, sheetHead, segState, showTab } from "./ui.js";
 import { bindEntryActions, entryHTML, renderDay, resetEditor, saveDraft, updateHint } from "./log.js";
 import { autoLogged, calDay } from "./programs.js";
 import { MONTHS_LONG } from "./home.js";
@@ -50,7 +50,12 @@ export function renderHistory(){
   const list = state.entries.filter(e => e.date === selDay).sort((a, b) => a.ts - b.ts);
   $("#hdTitle").textContent = selDay === today ? t("history.today") : niceDate(selDay);
   const ss = state.sessions.filter(s => s.date === selDay);
-  $("#hdSess").innerHTML = ss.length ? `<span role="img" aria-label="${t("history.duration")}">${ic("timer")}</span> ${durText(ss.reduce((a, s) => a + s.end - s.start, 0))}` : "";
+  const longSession = ss.some(s => s.end - s.start > 360 * 60000);
+  const totalDur = durText(ss.reduce((a, s) => a + s.end - s.start, 0));
+  const sessAria = `${totalDur}${longSession ? `, ${t("history.long_duration")}` : ""} · ${t("history.edit_duration")}`;
+  $("#hdSess").innerHTML = ss.length ? `<button type="button" class="ghost${longSession ? " session-warning" : ""}" id="hdEditSessions" aria-label="${esc(sessAria)}" title="${esc(t("history.edit_duration"))}">${ic("timer")} ${totalDur}${longSession ? ` <span>${t("history.long_duration")}</span>` : ""}</button>` : "";
+  if ($("#hdEditSessions")) $("#hdEditSessions").onclick = () => editSessionDurations(ss);
+
   const pl = !list.length && plannedFor(selDay);
   $("#hdList").innerHTML = list.length ? list.map(e => entryHTML(e, true)).join("")
     : pl ? `<div class="planday"><div class="eyebrow">${t("history.planned_workout")}</div><b>${esc(programName(pl))}</b>
@@ -75,4 +80,26 @@ $("#calPrev").onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); rend
 $("#calNext").onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); renderHistory(); };
 $("#hdCal").onclick = () => calDay(selDay);
 $("#hdAdd").onclick = () => { segState.train = "log"; showTab("train"); resetEditor(); $("#logDate").value = selDay; renderDay(); updateHint(); saveDraft(); };
+}
+
+export function editSessionDurations(sessions){
+  const body = openSheet(sheetHead(t("history.edit_duration")), sessions.map((s, i) => `<form data-session="${i}" class="session-duration">
+    <label for="sessionMinutes${i}">${t("history.session_minutes", { n: i + 1 })}</label>
+    <input id="sessionMinutes${i}" type="number" min="1" max="720" step="1" required value="${Math.max(1, Math.round((s.end - s.start) / 60000))}">
+    <div class="row"><button type="submit" class="btn primary">${t("live.save")}</button><button type="button" class="btn quiet danger" data-delete>${t("history.delete_duration")}</button></div></form>`).join(""));
+  body.querySelectorAll("[data-session]").forEach(form => {
+    const session = sessions[+form.dataset.session], input = form.querySelector("input");
+    form.onsubmit = e => {
+      e.preventDefault();
+      if (!form.reportValidity() || !state.sessions.includes(session)) return;
+      session.end = session.start + Number(input.value) * 60000;
+      save(); closeSheet(); renderHistory();
+    };
+    form.querySelector("[data-delete]").onclick = async () => {
+      if (!(await ask(t("history.confirm_delete_duration"), t("history.delete_duration")))) return;
+      const index = state.sessions.indexOf(session);
+      if (index < 0) return;
+      state.sessions.splice(index, 1); save(); closeSheet(); renderHistory();
+    };
+  });
 }

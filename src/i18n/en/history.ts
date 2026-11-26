@@ -1,4 +1,9 @@
 export default {
+  edit_duration: "Edit session durations",
+  long_duration: "Session longer than 6 hours",
+  session_minutes: "Session {n}: duration (1–720 minutes)",
+  delete_duration: "Delete duration",
+  confirm_delete_duration: "Delete only this session duration record? Set records will be kept.",
   count_workouts: "{n} workouts",
   count_workouts_one: "{n} workout",
   count_planned: "{n} planned",

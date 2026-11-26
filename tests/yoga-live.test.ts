@@ -4,9 +4,11 @@ const env = vi.hoisted(() => {
   const nodes = new Map<string, any>();
   const node = (key: string): any => {
     if (!nodes.has(key)) nodes.set(key, {
-      value: "", style: {}, classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+      value: "", _html: "", style: {}, classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
       querySelectorAll: () => [], setAttribute() {}, scrollIntoView() {},
+      get innerHTML() { return this._html; },
       set innerHTML(html: string) {
+        this._html = html;
         // Minimal form surface: rendering the current exercise replaces its inputs.
         if (key === "#fBody") for (const match of html.matchAll(/id="(f_[wr])"[^>]*value="([^"]*)"/g)) node("#" + match[1]).value = match[2];
       },
@@ -43,16 +45,17 @@ vi.mock("../src/app/streak.js", () => ({ celebrateStreak: vi.fn() }));
 // @ts-expect-error App modules are JavaScript; exercised through Vitest.
 import { state, toast, ask } from "../src/app/store.js";
 // @ts-expect-error App modules are JavaScript; exercised through Vitest.
-import { toggleHold, hold, fDraft, completeSet, openExPrefs, resetHold, finishHold, addFocusExercise, finishWorkout, removeDoneSet, startQuickWorkout, workDone } from "../src/app/live.js";
+import { checkStaleWorkout, renderFocus, toggleHold, hold, fDraft, completeSet, openExPrefs, resetHold, finishHold, addFocusExercise, finishWorkout, removeDoneSet, startQuickWorkout, workDone } from "../src/app/live.js";
 // @ts-expect-error App modules are JavaScript; exercised through Vitest.
 import { startTimer } from "../src/app/tools.js";
 beforeEach(() => {
   resetHold();
+  vi.stubGlobal("document", { body: { classList: { toggle() {}, remove() {} } } });
   vi.useFakeTimers(); vi.clearAllMocks(); env.nodes.clear();
   Object.assign(state, DEFAULTS(), { restAuto: false });
   for (const k in fDraft) delete fDraft[k];
 });
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 function start(ex: string, next = "Mountain Pose", rest?: number) {
   state.live = { start: Date.now(), date: "2026-11-10", idx: 0, items: [{ ex, sets: 1, reps: "30" }, { ex: next, sets: 1, reps: "30" }] };
   if (rest != null) state.exPrefs[ex] = { rest };
@@ -228,4 +231,35 @@ it("modern live progress excludes earlier same-day workouts like the plan and su
  expect(workDone(state.live.items[0])).toBe(1);
  state.entries[0].sets.shift();
  expect(workDone(state.live.items[0])).toBe(1);
+});
+
+it("auto-finishes stale workouts once and schedules both syncs", async () => {
+  const now = Date.now(), start = now - 170 * 3600000;
+  state.live = { start, date: "2026-11-10", items: [], sessionId: "stale", lastSetAt: start + 600000 };
+  state.entries = [{ id: "e", date: "2026-11-10", ex: "Mountain Pose", sets: [{ sid: "stale", sec: 30 }] }];
+  checkStaleWorkout(now);
+  expect(state.live).toBeNull();
+  expect(state.active).toBeNull();
+  expect(state.sessions).toHaveLength(1);
+  expect(state.sessions[0].end).toBe(start + 900000);
+  checkStaleWorkout(now);
+  expect(state.sessions).toHaveLength(1);
+  vi.advanceTimersByTime(1000);
+  // @ts-expect-error App module exercised through Vitest.
+  const { runSync, runCal } = await import("../src/app/cloud.js");
+  expect(runSync).toHaveBeenCalledWith(false);
+  expect(runCal).toHaveBeenCalledWith(false);
+});
+it("auto-closes empty workouts without writing sessions", () => {
+  state.live = { start: Date.now() - 7200000, date: "2026-11-10", items: [] };
+  checkStaleWorkout();
+  expect(state.live).toBeNull();
+  expect(state.sessions).toHaveLength(0);
+});
+it("highlights finish controls when every target set is complete without blocking extra sets", () => {
+  state.live = { start: Date.now() - 60000, date: "2026-11-10", sessionId: "done", items: [{ ex: "Mountain Pose", sets: 1, reps: "30" }], idx: 0 };
+  state.entries = [{ id: "e", date: "2026-11-10", ex: "Mountain Pose", sets: [{ sid: "done", sec: 30 }] }];
+  renderFocus();
+  expect(env.node("#fBody").innerHTML).toContain("fFinishReady");
+  expect(env.node("#fComplete").classList.contains("hidden")).toBe(false);
 });

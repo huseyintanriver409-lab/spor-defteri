@@ -1,3 +1,4 @@
+import { resolveStaleLive } from "../core/live-timeout.ts";
 import { openLayer, closeLayer } from "./layers.js";
 import { bodyMap, sessionLoadHTML } from "./bodymap.js";
 import { programWeek, renderWeeklyMap } from "./weekly-map.js";
@@ -40,7 +41,7 @@ export function elapsedText(){
 export function startWorkout(progId){
   if (state.live) { openFocus(); return toast(t("live.already_running"), "timer"); }
   const p = progId && state.programs.find(x => x.id===progId);
-  state.live = { sessionId: uid(), entryBase: entryBaseline(state.entries), start: Date.now(), date: ymd(new Date()), prog: p ? p.id : null, items: p ? volumePlan(p).items.map(i => ({...i})) : [], idx: 0, prs: 0 };
+  state.live = { sessionId: uid(), entryBase: entryBaseline(state.entries), start: Date.now(), lastActivity: Date.now(), date: ymd(new Date()), prog: p ? p.id : null, items: p ? volumePlan(p).items.map(i => ({...i})) : [], idx: 0, prs: 0 };
   state.active = p ? p.id : null;
   // bugün zaten yapılmış hareketleri atla
   const firstOpen = liveItems().findIndex(it => workDone(it) < targetSets(it));
@@ -93,6 +94,8 @@ export const stepperHTML = (k, v, unit, label) => `<div class="stepper" data-k="
 export function renderFocus(){
   if (!state.live) return;
   const items = liveItems();
+  const allDone = items.length > 0 && items.every(it => workDone(it) >= targetSets(it));
+  $("#fEnd").classList.toggle("done-ready", allDone);
   const idx = state.live.idx = Math.min(Math.max(0, state.live.idx || 0), Math.max(0, items.length - 1));
   const L = ssLabels(items);
   $("#fList").innerHTML = items.map((it,k) => {
@@ -128,6 +131,7 @@ export function renderFocus(){
   const doneChips = done.map((s,i) => { const warm = s.t === "w", lbl = warm ? "I" : (s.t ? TYPE_LETTER[s.t] : "") + (++k);
     return `<button class="chip${warm ? " warm" : ""}" data-i="${i}" aria-label="${t("live.delete_set")}" title="${t("live.delete_set")}">${lbl}) ${setLabel(s,c)}</button>`; }).join("");
   $("#fBody").innerHTML = `
+    ${allDone ? `<div class="f-done-ready"><p role="status">${t("live.targets_done")}</p><button type="button" class="btn primary" id="fFinishReady">${t("live.finish")}</button></div>` : ""}
     <div class="eyebrow">${esc(groupLabel(groupOf(it.ex)))}${L[idx] ? ` · ${t("live.superset", { l: L[idx] })}` : ""}</div>
     <div class="f-title"><h2>${esc(it.ex)}</h2>${poseInfo(it.ex)}<button class="iconbtn" id="fPrefs" title="${t("live.ex_prefs")}" aria-label="${t("live.ex_prefs")}" data-i18n-aria="live.ex_prefs">${ic("sliders-horizontal")}</button></div>
     <button class="f-note ghost" id="fNote" style="padding:0">${ic("pin")}<span>${note ? esc(note) : t("live.add_note")}</span></button>
@@ -144,6 +148,7 @@ export function renderFocus(){
     ${c || tm ? "" : `<div class="f-chips" id="fRirChips"><span>${t("live.rir")}</span>${["",0,1,2,3,4].map(v => `<button type="button" data-v="${v}" aria-pressed="${String(fRir ?? "") === String(v)}" class="${String(fRir ?? "") === String(v) ? "on" : ""}">${v === "" ? "–" : v === 4 ? "4+" : v}</button>`).join("")}</div>
     <div class="f-chips" id="fTypeChips"><span>${t("live.type")}</span>${[["", t("live.type_normal")], ["w", t("live.warmup")], ["d", t("live.type_drop")], ["f", t("live.type_failure")]].map(([ty, l]) => `<button type="button" data-t="${ty}" aria-pressed="${fType === ty}" class="${fType === ty ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${done.length ? `<div class="f-done" title="${t("live.tap_delete")}"><div class="f-setlabel" style="margin:0"><span>${t("live.completed")}</span></div><div class="chips">${doneChips}</div></div>` : ""}`;
+  if ($("#fFinishReady")) $("#fFinishReady").onclick = finishWorkout;
   bindMuscleAssignments($("#fBody"), renderFocus);
   if ($("#fMuscleMap")) $("#fMuscleMap").onclick = () => {
     const body = openSheet(sheetHead(it.ex), sessionLoadHTML([{ ex: it.ex, sets: cardSets }], { small: false }) + assignmentButton(it.ex));
@@ -217,6 +222,7 @@ export function tone(f, dur){
     g.gain.setValueAtTime(.22, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dur); o.start(); o.stop(audio.currentTime + dur + .02); } catch(e){}
 }
 export function toggleHold(){
+  if (state.live) { state.live.lastActivity = Date.now(); save(); }
   if (hold) { if (hold.phase === "lead") cancelHold(); else finishHold(Math.round((Date.now() - hold.t0) / 1000)); return; }
   if (!state.live || !liveItems()[state.live.idx]) return;
   const target = parseNum($("#f_r").value);
@@ -264,6 +270,7 @@ export function finishHold(secs, full){
 }
 export function tickFocus(){ if (state.live) $("#fElapsed").textContent = elapsedText(); }
 export function gotoItem(k){
+  if (state.live) { state.live.lastActivity = Date.now(); save(); }
   const items = liveItems(); if (k < 0 || k >= items.length || k === state.live.idx) return;
   if (hold) return toast(t("live.finish_hold_first"), "timer");
   state.live.idx = k; fType = ""; fRir = null; save(); renderFocus();
@@ -273,6 +280,7 @@ export function gotoItem(k){
 // yana kaydırarak hareketler arasında geçiş
 export let swX = null, swY = 0;
 export function addFocusExercise(){
+  if (state.live) { state.live.lastActivity = Date.now(); save(); }
   if (hold) return toast(t("live.finish_hold_first"), "timer");
   const workout = state.live;
   if (!workout) return;
@@ -300,6 +308,8 @@ export function completeSet(fullHold = false){
   let set = tm ? { w, sec: r, r: 0 } : { w, r };
   if (!c && !tm && fRir != null) set.rir = fRir;
   if (!c && fType) set.t = fType;
+  const now = Date.now();
+  state.live.lastSetAt = now; state.live.lastActivity = now;
   d.w = w; d.r = r;
   if (isUnilateral(it.ex)) {
     set = completeSide(state.live, it.ex, done().length, set);
@@ -355,6 +365,7 @@ export function completeSet(fullHold = false){
 }
 // Antrenman sırasında tamamlanan sete dokunmak onu siler; cepteyken yanlışlıkla olmasın diye önce sorar
 export async function removeDoneSet(i){
+  if (state.live) { state.live.lastActivity = Date.now(); save(); }
   const it = liveItems()[state.live.idx], e0 = state.entries.find(x => x.date === state.live.date && x.ex === it.ex);
   if (!e0 || !e0.sets[i]) return;
   const e = state.entries.find(x => x.date === state.live.date && x.ex === it.ex);
@@ -444,6 +455,20 @@ export async function finishWorkout(){
   } catch (error) { console.warn("Workout summary unavailable", error); }
   if (!summaryShown && state.entries.some(e => e.date === date)) setTimeout(celebrateStreak, 1600);
 }
+export function checkStaleWorkout(now = Date.now()){
+  const workout = state.live;
+  if (!workout) return;
+  const result = resolveStaleLive(workout, state.entries, now);
+  if (!result) return;
+  resetHold(); stopTimer(); keepAwake(false);
+  const { hasSets, end, durationMs } = result;
+  if (hasSets) state.sessions.push({ id: uid(), date: workout.date, start: workout.start, end, prog: workout.prog || null });
+  state.live = null; state.active = null; save();
+  if (!$("#focus").classList.contains("hidden")) { closeLayer("modal"); closeSheet(); closeFocus(); }
+  renderLiveBar(); refreshAll();
+  toast(hasSets ? t("live.auto_finished", { dur: durText(durationMs) }) : t("live.auto_closed"), "timer");
+  setTimeout(() => { runSync(false); runCal(false); }, 1000);
+}
 export function renderLiveBar(){
   const show = !!state.live && $("#focus").classList.contains("hidden");
   $("#liveBar").classList.toggle("hidden", !show); document.body.classList.toggle("has-livebar", show);
@@ -471,7 +496,9 @@ $("#fBody").addEventListener("touchend", e => {
 }, { passive: true });
 $("#fComplete").onclick = () => { const it = liveItems()[state.live.idx]; if (it && isTimed(it.ex)) toggleHold(); else completeSet(); };
 $("#fEnd").onclick = finishWorkout;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkStaleWorkout(); });
 setInterval(() => {
+  checkStaleWorkout();
   if (!state.live) return;
   const el = elapsedText();
   $("#fElapsed").textContent = el; $("#liveBarTime").textContent = el;
@@ -487,6 +514,6 @@ export function startQuickWorkout(items) {
   quickBase[it.ex] = work(state.entries.find(e => e.date === date && e.ex === it.ex)?.sets || []).length;
   delete fDraft[it.ex];
  }
- state.live = { sessionId: uid(), entryBase: entryBaseline(state.entries), start: Date.now(), date, prog: null, items, idx: 0, prs: 0, quick: true, quickBase };
+ state.live = { sessionId: uid(), entryBase: entryBaseline(state.entries), start: Date.now(), lastActivity: Date.now(), date, prog: null, items, idx: 0, prs: 0, quick: true, quickBase };
  save(); buzz(20); openFocus();
 }
