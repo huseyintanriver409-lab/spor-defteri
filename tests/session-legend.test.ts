@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { sessionTierRange, visibleSessionTiers } from "../src/core/session-legend.ts";
+import { sessionTierRange, visibleSessionTiers } from "@spor-defteri/core/session-legend";
 
 it("keeps only painted session tiers in scale order, without duplicates or unpainted colors", () => {
   expect(visibleSessionTiers(["g-hasar", "g-yok", "g-iyi", "g-dusuk", "g-iyi", "hazir"]))

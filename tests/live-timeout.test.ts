@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { computeAutoEndTime, isLiveStale, resolveStaleLive, LIVE_IDLE_TIMEOUT_MS as idle } from "../src/core/live-timeout.ts";
+import { computeAutoEndTime, isLiveStale, resolveStaleLive, LIVE_IDLE_TIMEOUT_MS as idle } from "@spor-defteri/core/live-timeout";
 const minute = 60000, start = Date.UTC(2026, 10, 25, 23);
 const live = { start, date: "2026-11-25" };
 const entries = [{ id: "a", ex: "Row", date: live.date, ts: start + 20 * minute, sets: [{ sid: "current" }] }];

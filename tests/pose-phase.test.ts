@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { filterPosePhase, YOGA_POSES } from '../src/core/library.ts';
+import { filterPosePhase, YOGA_POSES } from '@spor-defteri/core/library';
 it('selects dynamic poses without mutating metadata', () => {
   const before = structuredClone(YOGA_POSES);
   expect(filterPosePhase(YOGA_POSES, 'pre').map(p => p.ex)).toEqual(['Sun Salutation', 'Cat-Cow']);

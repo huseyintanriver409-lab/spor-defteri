@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { baseBest, baseSet, buildBaseline, progressRows } from "../src/core/baseline.ts";
-import { DEFAULTS, mergeStates, withDefaults } from "../src/core/schema.ts";
+import { baseBest, baseSet, buildBaseline, progressRows } from "@spor-defteri/core/baseline";
+import { DEFAULTS, mergeStates, withDefaults } from "@spor-defteri/core/schema";
 
 describe("başlangıç noktası", () => {
   it("formu temizler: boş satırlar atılır, virgüllü sayılar okunur, süreli hareket saniye olur", () => {

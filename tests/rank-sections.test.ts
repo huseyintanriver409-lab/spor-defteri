@@ -1,5 +1,5 @@
-﻿import { expect, test } from 'vitest';
-import { startsRankSection, rankForMuscle, sessionLoad, type Ranked } from '../src/core/musclemap.ts';
+import { expect, test } from 'vitest';
+import { startsRankSection, rankForMuscle, sessionLoad, type Ranked } from '@spor-defteri/core/musclemap';
 test('section boundaries include tier, kind and evidence group without duplicate contiguous headers', () => {
  const row: Ranked = { name: 'A', kind: 'kanit', group: 0, w: 1, tier: 'iyi' };
  expect(startsRankSection(row)).toBe(true);

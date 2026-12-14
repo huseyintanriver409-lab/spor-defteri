@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { syncOnce, toPayload, type RemoteStore } from "../src/core/sync.ts";
-import { DEFAULTS, mergeStates, type State } from "../src/core/schema.ts";
-import { driveStore, driveAccount, AuthError, FILE_NAME } from "../src/sync/drive.ts";
+import { syncOnce, toPayload, type RemoteStore } from "@spor-defteri/core/sync";
+import { DEFAULTS, mergeStates, type State } from "@spor-defteri/core/schema";
+import { driveStore, driveAccount, AuthError, FILE_NAME } from "@spor-defteri/sync/drive";
 
 const entry = (id: string, u = 1, w = 100) => ({ id, ex: "Back Squat", date: "2026-10-01", sets: [{ w, r: 5 }], u });
 const device = (id: string, over: Partial<State> = {}): State => ({ ...DEFAULTS(), deviceId: id, settingsU: 1, ...over });

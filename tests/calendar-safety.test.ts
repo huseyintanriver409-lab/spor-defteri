@@ -1,8 +1,8 @@
-﻿import { it, expect, vi } from "vitest";
-import cloud from "../src/app/cloud.js?raw";
-import { YOGA } from "../src/core/library.ts";
-import { runCalendar, TASK_MARK, dayEventId, type CalendarState, type Task } from "../src/core/calendar.ts";
-import { programVisible } from "../src/core/yoga.ts";
+import { it, expect, vi } from "vitest";
+import cloud from "../apps/web/src/app/cloud.js?raw";
+import { YOGA } from "@spor-defteri/core/library";
+import { runCalendar, TASK_MARK, dayEventId, type CalendarState, type Task } from "@spor-defteri/core/calendar";
+import { programVisible } from "@spor-defteri/core/yoga";
 const p = { id: "p", name: "Push", items: [{ ex: "Press", sets: 3 }] };
 const h = { now: new Date(2026, 10, 1, 12).getTime(), timeZone: "Europe/Istanbul", describeProgram: () => "old template", describeSession: () => ({ title: "Done", details: "" }) };
 const state = (task = false): CalendarState => ({ gcal: { log: false, plan: true, id: "cal", planSig: "d1:old", dated: 1, dates: ["2026-11-03"], mode: task ? "task" : "event", taskList: "list" }, plan: { days: { MO: { prog: "p" } }, dur: 60, remind: 0, until: "2026-11-02" }, programs: [p], sessions: [] });

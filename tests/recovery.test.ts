@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { recoveryMap, restNeed } from "../src/core/recovery.ts";
-import { parse } from "../src/core/dates.ts";
+import { recoveryMap, restNeed } from "@spor-defteri/core/recovery";
+import { parse } from "@spor-defteri/core/dates";
 
 const H = 36e5;
 const muscles: Record<string, { p: string[]; s: string[] }> = {

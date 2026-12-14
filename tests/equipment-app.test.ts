@@ -1,22 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { rankForMuscle } from "../src/core/musclemap.ts";
-import { EQUIPMENT_IDS } from "../src/core/equipment.ts";
-import { LIB } from "../src/core/library.ts";
+import { rankForMuscle } from "@spor-defteri/core/musclemap";
+import { EQUIPMENT_IDS } from "@spor-defteri/core/equipment";
+import { LIB } from "@spor-defteri/core/library";
 
-vi.mock("../src/app/store.js", async () => {
-  const { DEFAULTS } = await import("../src/core/schema.ts");
-  const { LIB, CARDIO, YOGA } = await import("../src/core/library.ts");
+vi.mock("../apps/web/src/app/store.js", async () => {
+  const { DEFAULTS } = await import("@spor-defteri/core/schema");
+  const { LIB, CARDIO, YOGA } = await import("@spor-defteri/core/library");
   return { state: DEFAULTS(), LIB, CARDIO, YOGA, fmt: String, save: vi.fn(), esc: String, ic: () => "<svg></svg>" };
 });
-vi.mock("../src/app/ui.js", () => ({ openSheet: vi.fn(), sheetHead: String }));
+vi.mock("../apps/web/src/app/ui.js", () => ({ openSheet: vi.fn(), sheetHead: String }));
 // @ts-expect-error vanilla app module
-import { state, save } from "../src/app/store.js";
+import { state, save } from "../apps/web/src/app/store.js";
 // @ts-expect-error vanilla app module
-import { discoverableEx, equipmentAllowed, musclesOf } from "../src/app/exercises.js";
+import { discoverableEx, equipmentAllowed, musclesOf } from "../apps/web/src/app/exercises.js";
 // @ts-expect-error vanilla app module
-import { bindEquipmentEmpty, equipmentEmptyHTML, mountEquipment } from "../src/app/equipment.js";
+import { bindEquipmentEmpty, equipmentEmptyHTML, mountEquipment } from "../apps/web/src/app/equipment.js";
 // @ts-expect-error vanilla app module
-import { openSheet } from "../src/app/ui.js";
+import { openSheet } from "../apps/web/src/app/ui.js";
 
 class Buttons {
   html = "";

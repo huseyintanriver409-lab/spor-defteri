@@ -1,4 +1,4 @@
-vi.mock("../src/app/equipment.js", () => ({ mountEquipment: vi.fn(), setOwnedEquipment: vi.fn() }));
+vi.mock("../apps/web/src/app/equipment.js", () => ({ mountEquipment: vi.fn(), setOwnedEquipment: vi.fn() }));
 import { beforeEach, expect, it, vi } from "vitest";
 const env = vi.hoisted(() => {
  const nodes = new Map<string, any>(), state = { body: [] as any[] };
@@ -8,16 +8,16 @@ const env = vi.hoisted(() => {
  };
  return { nodes, state, node };
 });
-vi.mock("../src/app/store.js", () => ({ $: env.node, state: env.state, LIB: {}, YOGA: {}, save: vi.fn(), esc: String, fmt: String, ic: () => "" }));
-vi.mock("../src/app/exercises.js", () => ({ EQUIPS: [], groupShown: () => true, yogaOn: () => true }));
-vi.mock("../src/app/ui.js", () => ({ emptyHTML: () => "" }));
-vi.mock("../src/app/stats.js", () => ({ chart: () => "" }));
-vi.mock("../src/app/yoga.js", () => ({}));
-vi.mock("../src/app/log.js", () => ({}));
-vi.mock("../src/app/live.js", () => ({}));
-vi.mock("../src/app/bodymap.js", () => ({}));
+vi.mock("../apps/web/src/app/store.js", () => ({ $: env.node, state: env.state, LIB: {}, YOGA: {}, save: vi.fn(), esc: String, fmt: String, ic: () => "" }));
+vi.mock("../apps/web/src/app/exercises.js", () => ({ EQUIPS: [], groupShown: () => true, yogaOn: () => true }));
+vi.mock("../apps/web/src/app/ui.js", () => ({ emptyHTML: () => "" }));
+vi.mock("../apps/web/src/app/stats.js", () => ({ chart: () => "" }));
+vi.mock("../apps/web/src/app/yoga.js", () => ({}));
+vi.mock("../apps/web/src/app/log.js", () => ({}));
+vi.mock("../apps/web/src/app/live.js", () => ({}));
+vi.mock("../apps/web/src/app/bodymap.js", () => ({}));
 // @ts-expect-error JavaScript app module
-import { setup, renderBody } from "../src/app/library.js";
+import { setup, renderBody } from "../apps/web/src/app/library.js";
 beforeEach(() => { env.nodes.clear(); env.state.body = []; vi.stubGlobal("document", { addEventListener: vi.fn() }); setup(); env.node("#bDate").value = "2026-11-10"; });
 it("U10: measurement changes update one record per day and preserve other fields", () => {
  env.node("#b_weight").value = "80"; env.node("#b_weight").onchange();

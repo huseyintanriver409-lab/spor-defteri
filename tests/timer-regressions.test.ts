@@ -1,17 +1,17 @@
-﻿import { it, expect, vi, beforeEach } from 'vitest';
-import { updateBusy } from '../src/core/update-busy.ts';
-import tr from '../src/i18n/tr/live.ts';
-import en from '../src/i18n/en/live.ts';
+import { it, expect, vi, beforeEach } from 'vitest';
+import { updateBusy } from '@spor-defteri/core/update-busy';
+import tr from '../packages/core/src/i18n/tr/live.ts';
+import en from '../packages/core/src/i18n/en/live.ts';
 const env = vi.hoisted(() => ({ state: { rest: 90 }, nodes: new Map<string, any>() }));
-vi.mock('../src/app/store.js', () => ({ state: env.state, save: vi.fn(), fmt: String, ic: () => '', toast: vi.fn(), $: (key: string) => {
+vi.mock('../apps/web/src/app/store.js', () => ({ state: env.state, save: vi.fn(), fmt: String, ic: () => '', toast: vi.fn(), $: (key: string) => {
  if (!env.nodes.has(key)) env.nodes.set(key, { innerHTML: '', classList: { toggle() {}, add() {}, remove() {} }, querySelectorAll: () => key === '#presets' ? [{ dataset: { s: '180' }, set onclick(fn: any) { env.nodes.set('presetClick', fn); } }] : [] });
  return env.nodes.get(key);
 } }));
-vi.mock('../src/app/ui.js', () => ({ buzz: vi.fn() }));
+vi.mock('../apps/web/src/app/ui.js', () => ({ buzz: vi.fn() }));
 // @ts-expect-error JavaScript app module
-import { beep, renderPresets, tDur, setTDur } from '../src/app/tools.js';
+import { beep, renderPresets, tDur, setTDur } from '../apps/web/src/app/tools.js';
 // @ts-expect-error JavaScript app module
-import { buzz } from '../src/app/ui.js';
+import { buzz } from '../apps/web/src/app/ui.js';
 it('B3: defers updates for workouts and both timers even when hidden', () => {
  for (const hidden of [false, true]) {
  expect(updateBusy({}, null, 0, undefined, hidden)).toBe(true);

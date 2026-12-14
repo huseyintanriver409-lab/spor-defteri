@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { addProgram, setBaseline, deleteLog, deleteProgram, findProgram, history, logWorkouts, overview, setPlan, updateProgram } from "../src/core/assistant.ts";
-import { DEFAULTS, mergeStates, stampChanges, takeSnapshot, withDefaults } from "../src/core/schema.ts";
-import { toPayload } from "../src/core/sync.ts";
+import { addProgram, setBaseline, deleteLog, deleteProgram, findProgram, history, logWorkouts, overview, setPlan, updateProgram } from "@spor-defteri/core/assistant";
+import { DEFAULTS, mergeStates, stampChanges, takeSnapshot, withDefaults } from "@spor-defteri/core/schema";
+import { toPayload } from "@spor-defteri/core/sync";
 
 const TODAY = new Date(2026, 10, 3);
 let n = 0;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULTS, withDefaults, takeSnapshot, stampChanges, mergeStates, TOMBSTONE_DAYS, type State } from "../src/core/schema.ts";
+import { DEFAULTS, withDefaults, takeSnapshot, stampChanges, mergeStates, TOMBSTONE_DAYS, type State } from "@spor-defteri/core/schema";
 
 const entry = (id: string, extra: object = {}) => ({ id, ex: "Back Squat", date: "2026-10-01", sets: [{ w: 100, r: 5 }], ...extra });
 const fresh = (over: Partial<State> = {}): State => ({ ...DEFAULTS(), deviceId: "d-test", ...over });

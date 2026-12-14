@@ -1,0 +1,13 @@
+{
+  "name": "@spor-defteri/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./i18n/tr": "./src/i18n/tr/index.ts",
+    "./i18n/en": "./src/i18n/en/index.ts",
+    "./*.ts": "./src/*.ts",
+    "./*": "./src/*.ts"
+  }
+}

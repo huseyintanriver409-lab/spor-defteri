@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bodyModel, setGender } from "../src/core/body-model.ts";
-import { DEFAULTS, withDefaults } from "../src/core/schema.ts";
+import { bodyModel, setGender } from "@spor-defteri/core/body-model";
+import { DEFAULTS, withDefaults } from "@spor-defteri/core/schema";
 // @ts-expect-error Node types are not installed.
 import { readFileSync } from "node:fs";
 
@@ -31,14 +31,14 @@ describe("independent body model", () => {
     expect(bodyModel(withDefaults({ profile: { sex: "o" } }).prefs)).toBe("m");
   });
   it("offers all four genders and keeps the profile model selector available", () => {
-    const html = readFileSync("spor-defteri.html", "utf8");
+    const html = readFileSync("apps/web/spor-defteri.html", "utf8");
     const gender = html.match(/<select id="bSex">([\s\S]*?)<\/select>/)![1];
     expect([...gender.matchAll(/value="([^"]*)"/g)].map(x => x[1])).toEqual(["m", "f", "o", ""]);
     expect(html).toContain('id="profileModelWrap"');
-    const settings = readFileSync("src/app/settings.js", "utf8");
+    const settings = readFileSync("apps/web/src/app/settings.js", "utf8");
     expect(settings).toContain('$("#profileModelWrap").classList.remove("hidden")');
     expect(settings).toContain('setGender(state, $("#bSex").value)');
-    const onboarding = readFileSync("src/app/presets.js", "utf8");
+    const onboarding = readFileSync("apps/web/src/app/presets.js", "utf8");
     expect(onboarding).toContain('["", t("html.sex_none")]');
     expect(onboarding).toContain('setGender(state, a.sex)');
     expect(onboarding).toContain('$("#onboardModel").classList.toggle("hidden", ["m", "f"].includes(a.sex))');

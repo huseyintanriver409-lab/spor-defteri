@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 // @ts-ignore vanilla app module
-import { createLayers } from "../src/app/layers.js";
+import { createLayers } from "../apps/web/src/app/layers.js";
 
 function browser(initial: any = null){
   const entries: any[] = [initial], listeners = new Map<string, Function>();

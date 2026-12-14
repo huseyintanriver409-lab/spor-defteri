@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeStreak, computeWeekStreak, earnedBadges, nextBadge } from "../src/core/streak.ts";
+import { computeStreak, computeWeekStreak, earnedBadges, nextBadge } from "@spor-defteri/core/streak";
 
 const TUE = new Date(2026, 10, 3, 15, 30); // 3 Kasım 2026 salı, öğleden sonra
 const PLAN = ["MO", "WE", "FR"];

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mcpFetch } from "../mcp/src/mcp.ts";
-import { DEFAULTS } from "../src/core/schema.ts";
-import { toPayload } from "../src/core/sync.ts";
+import { DEFAULTS } from "@spor-defteri/core/schema";
+import { toPayload } from "@spor-defteri/core/sync";
 
 // Drive'ın gizli klasöründe tek dosya tutan sahte sunucu
 function fakeDrive(initial: string | null) {

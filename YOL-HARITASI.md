@@ -1,20 +1,19 @@
 # Spor Defteri — Mimari ve Yol Haritası
 
-## Karar: Web teknolojisi (HTML/CSS/JavaScript) temel olarak kalıyor
+## Karar (2026-12-14, Arch): React Native + Expo ile yerel mobil; monorepo yapısı
 
-Hedef platformlar: telefon (Android), Windows ve tarayıcı. Ayrıca Google ile senkronizasyon isteniyor.
+Hedef platformlar: öncelikle telefon (Android/iOS yerel deneyim) ve mevcut web/PWA. Google Drive (`appDataFolder`) + Google Takvim/Görevler eşitlemesi ve MCP bağlantısı korunur.
 
-Bu hedefler için en uygun yol, **tek bir web kod tabanından bütün platformlara çıkmak**:
+2026-12-14 mimari kararıyla uygulama **npm workspaces monorepo** yapısına geçirildi:
 
-| Platform | Nasıl | Ek kod |
-|---|---|---|
-| Tarayıcı | Doğrudan | Yok |
-| Android (ana ekrana kurulum) | PWA: Chrome → "Uygulamayı yükle" | Yok (hazır) |
-| Windows (masaüstü uygulaması gibi) | PWA: Edge/Chrome → "Uygulama olarak yükle" | Yok (hazır) |
-| Google Play Store | PWA'yı TWA (Bubblewrap) veya Capacitor ile paketlemek | Çok az |
-| Microsoft Store | PWABuilder ile paketlemek, ya da Tauri ile masaüstü uygulaması | Çok az |
+| Paket / Uygulama | Rol |
+|---|---|
+| `packages/core` (`@spor-defteri/core`) | DOM'suz, platformdan bağımsız saf TypeScript iş mantığı, şema v2, depolama arayüzü ve `tr`/`en` i18n sözlükleri |
+| `packages/sync` (`@spor-defteri/sync`) | Google Drive (`appDataFolder`), Google Takvim ve Google Görevler REST istemcileri |
+| `apps/web` (`@spor-defteri/web`) | Mevcut Vite + tek-dosya PWA sürümü; React Native uygulaması olgunlaşana kadar yan yana yaşar, geçiş tamamlandığında emekliye ayrılır |
+| `apps/mobile` *(planlanan)* | React Native + Expo yerel mobil uygulama (`@spor-defteri/core` ve `@spor-defteri/sync` paketlerini doğrudan tüketir) |
 
-Alternatif olarak Android için Kotlin ve Windows için C# ile ayrı yerel uygulamalar yazılabilirdi. Ama aynı uygulama üç kez yazılır, her özellik üç kez eklenir. Flutter ya da React Native gibi çapraz platform çatıları da mümkün, fakat mevcut kodun baştan yazılmasını gerektirir. Bu uygulamanın ihtiyaçları (form, liste, grafik, çevrimdışı veri, Google API) web teknolojisiyle eksiksiz karşılanıyor.
+Önceki "yalnız web/PWA kalır, React Native/Flutter elendi" kararı güncellenmiştir: paylaşılan `core` ve `sync` paketleri sayesinde iş mantığı tek yerde tutulurken mobil tarafta gerçek yerel (native) arayüz, bildirim, zamanlayıcı ve mağaza deneyimi React Native + Expo ile sağlanır. Web sürümü geçiş süresince çalışmaya devam eder ve ardından emekliye ayrılır.
 
 **Değişmesi gereken teknoloji değil, yapı.** "Her şey tek HTML dosyasında" düzeni başlangıç için idealdi, ancak büyüdükçe bakımı zorlaşıyordu (~1.800 satır JS). Faz 3 ile kaynak bölündü; kullanıcıya giden çıktı yine tek dosya.
 

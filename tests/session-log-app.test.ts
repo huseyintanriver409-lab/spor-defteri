@@ -1,17 +1,17 @@
 import { expect, it, vi } from "vitest";
-import { DEFAULTS } from "../src/core/schema.ts";
-import { sessionEntries } from "../src/core/session-load.ts";
+import { DEFAULTS } from "@spor-defteri/core/schema";
+import { sessionEntries } from "@spor-defteri/core/session-load";
 const env = vi.hoisted(() => ({ fields: { "#logEx": { value: "Deadlift" }, "#logDate": { value: "day" } } as Record<string, any> }));
-vi.mock("../src/app/store.js", async () => ({
- ...await import("../src/core/library.ts"), state: DEFAULTS(), $: (q: string) => env.fields[q], fmt: String,
+vi.mock("../apps/web/src/app/store.js", async () => ({
+ ...await import("@spor-defteri/core/library"), state: DEFAULTS(), $: (q: string) => env.fields[q], fmt: String,
  ask: vi.fn(), esc: String, ic: vi.fn(), save: vi.fn(), toast: vi.fn(), uid: () => "id",
 }));
-vi.mock("../src/app/ui.js", () => ({}));
-vi.mock("../src/app/programs.js", () => ({}));
+vi.mock("../apps/web/src/app/ui.js", () => ({}));
+vi.mock("../apps/web/src/app/programs.js", () => ({}));
 // @ts-expect-error JavaScript app surface.
-import { rowData, setRow } from "../src/app/log.js";
+import { rowData, setRow } from "../apps/web/src/app/log.js";
 // @ts-expect-error JavaScript app surface.
-import { state } from "../src/app/store.js";
+import { state } from "../apps/web/src/app/store.js";
 function row(original: any, existing: boolean, r = "12") {
  const fields: Record<string, any> = { ".w": { value: "50" }, ".r": { value: r }, ".n": { dataset: { t: "" } }, ".rir": { value: "" } };
  return { _setOriginal: original, _setExisting: existing, querySelector: (q: string) => fields[q] };

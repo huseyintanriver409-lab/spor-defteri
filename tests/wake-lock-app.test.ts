@@ -1,23 +1,23 @@
 import { it, expect, vi, afterEach } from "vitest";
 const env = vi.hoisted(() => ({ state: { prefs: { wake: true, haptics: true } } }));
-vi.mock("../src/app/store.js", () => ({ state: env.state }));
-vi.mock("../src/app/exercises.js", () => ({}));
-vi.mock("../src/app/log.js", () => ({}));
-vi.mock("../src/app/programs.js", () => ({}));
-vi.mock("../src/app/live.js", () => ({}));
-vi.mock("../src/app/home.js", () => ({}));
-vi.mock("../src/app/history.js", () => ({}));
-vi.mock("../src/app/stats.js", () => ({}));
-vi.mock("../src/app/library.js", () => ({}));
-vi.mock("../src/app/tools.js", () => ({}));
-vi.mock("../src/app/backup.js", () => ({}));
-vi.mock("../src/app/settings.js", () => ({}));
-vi.mock("../src/app/cloud.js", () => ({}));
-vi.mock("../src/app/streak.js", () => ({}));
-vi.mock("../src/app/bodymap.js", () => ({}));
-vi.mock("../src/app/muscleassign.js", () => ({}));
+vi.mock("../apps/web/src/app/store.js", () => ({ state: env.state }));
+vi.mock("../apps/web/src/app/exercises.js", () => ({}));
+vi.mock("../apps/web/src/app/log.js", () => ({}));
+vi.mock("../apps/web/src/app/programs.js", () => ({}));
+vi.mock("../apps/web/src/app/live.js", () => ({}));
+vi.mock("../apps/web/src/app/home.js", () => ({}));
+vi.mock("../apps/web/src/app/history.js", () => ({}));
+vi.mock("../apps/web/src/app/stats.js", () => ({}));
+vi.mock("../apps/web/src/app/library.js", () => ({}));
+vi.mock("../apps/web/src/app/tools.js", () => ({}));
+vi.mock("../apps/web/src/app/backup.js", () => ({}));
+vi.mock("../apps/web/src/app/settings.js", () => ({}));
+vi.mock("../apps/web/src/app/cloud.js", () => ({}));
+vi.mock("../apps/web/src/app/streak.js", () => ({}));
+vi.mock("../apps/web/src/app/bodymap.js", () => ({}));
+vi.mock("../apps/web/src/app/muscleassign.js", () => ({}));
 // @ts-expect-error JavaScript app module
-import { buzz, keepAwake, wakeLock } from "../src/app/ui.js";
+import { buzz, keepAwake, wakeLock } from "../apps/web/src/app/ui.js";
 afterEach(async () => { await keepAwake(false); env.state.prefs = { wake: true, haptics: true }; vi.unstubAllGlobals(); });
 function lock() { return { release: vi.fn(async () => {}), addEventListener: vi.fn() }; }
 it("Y2: concurrent wake requests share a lock and release on stop", async () => {

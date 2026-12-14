@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { EVIDENCE, MUSCLES, WEIGHTS, SUMMARY, STRETCH, SESSION_TIER_LIMITS, SESSION_RISK_LIMIT, STRETCH_FACTOR, sessionLoad, defaultExerciseSets, fatigueTier, loadTier, rankForMuscle, sessionBreakdown, sessionTier, setsByMuscle } from "../src/core/musclemap.ts";
-import { LIB } from "../src/core/library.ts";
-import { PROGRAMS } from "../src/core/programs.ts";
-import tr from "../src/i18n/tr/muscles.ts";
-import en from "../src/i18n/en/muscles.ts";
+import { EVIDENCE, MUSCLES, WEIGHTS, SUMMARY, STRETCH, SESSION_TIER_LIMITS, SESSION_RISK_LIMIT, STRETCH_FACTOR, sessionLoad, defaultExerciseSets, fatigueTier, loadTier, rankForMuscle, sessionBreakdown, sessionTier, setsByMuscle } from "@spor-defteri/core/musclemap";
+import { LIB } from "@spor-defteri/core/library";
+import { PROGRAMS } from "@spor-defteri/core/programs";
+import tr from "../packages/core/src/i18n/tr/muscles.ts";
+import en from "../packages/core/src/i18n/en/muscles.ts";
 
 const allNames = new Set(Object.values(LIB).flat());
 const M: Record<string, { p: string[]; s: string[] }> = {

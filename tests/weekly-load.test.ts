@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { groupWeek, planWeek, presetWeek, programGroup, weeklyLoad } from "../src/core/weekly-load.ts";
-import { programById } from "../src/core/programs.ts";
-import { sessionLoad, WEIGHTS } from "../src/core/musclemap.ts";
-import type { Plan } from "../src/core/plan.ts";
+import { groupWeek, planWeek, presetWeek, programGroup, weeklyLoad } from "@spor-defteri/core/weekly-load";
+import { programById } from "@spor-defteri/core/programs";
+import { sessionLoad, WEIGHTS } from "@spor-defteri/core/musclemap";
+import type { Plan } from "@spor-defteri/core/plan";
 
 const musclesOf = (ex: string) => ({ p: [], s: [], w: WEIGHTS[ex] || {} });
 const simple = () => ({ p: ["main"], s: ["assist"] });

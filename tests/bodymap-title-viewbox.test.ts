@@ -1,7 +1,7 @@
 // @ts-ignore Node runtime is available to Vitest without @types/node
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-const js = readFileSync(new URL('../src/app/bodymap.js', import.meta.url), 'utf8');
+const js = readFileSync(new URL('../apps/web/src/app/bodymap.js', import.meta.url), 'utf8');
 test('rank section title has no literal " ? " separator and omits an empty tier label', () => {
   expect(js).not.toContain(')} ? ${');
   expect(js).toContain('${tierName ? `${esc(tierName)} · ` : ""}${kind === "kanit"');

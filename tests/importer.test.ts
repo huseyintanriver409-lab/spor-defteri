@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { normalize, matchExercise, extractPayload, parseProgram, buildLink, aiPrompt } from "../src/core/importer.ts";
-import { LIB } from "../src/core/library.ts";
+import { normalize, matchExercise, extractPayload, parseProgram, buildLink, aiPrompt } from "@spor-defteri/core/importer";
+import { LIB } from "@spor-defteri/core/library";
 
 const known = Object.values(LIB).flat();
 const BASE = "https://huseyintanriver409-lab.github.io/spor-defteri/spor-defteri.html";

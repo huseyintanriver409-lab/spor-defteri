@@ -1,9 +1,9 @@
-﻿import { describe, expect, it } from "vitest";
-import { LIB, YOGA, YOGA_POSES } from "../src/core/library.ts";
+import { describe, expect, it } from "vitest";
+import { LIB, YOGA, YOGA_POSES } from "@spor-defteri/core/library";
 import { vi } from "vitest";
-import { buildQuickFlow, homeActivityDates, activityDates, yogaWeekGoal, practiceSeconds } from "../src/core/yoga.ts";
-import { work } from "../src/core/training.ts";
-import { mondayOf, ymd } from "../src/core/dates.ts";
+import { buildQuickFlow, homeActivityDates, activityDates, yogaWeekGoal, practiceSeconds } from "@spor-defteri/core/yoga";
+import { work } from "@spor-defteri/core/training";
+import { mondayOf, ymd } from "@spor-defteri/core/dates";
 const groupOf = (ex: string) => LIB[YOGA].includes(ex) ? YOGA : "Sport";
 describe("quick flow", () => {
  it("uses a repeatable daily seed, changes across days, and leaves the library untouched", () => {

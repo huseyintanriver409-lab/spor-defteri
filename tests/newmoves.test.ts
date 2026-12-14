@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { LIB } from "../src/core/library.ts";
-import { WEIGHTS } from "../src/core/muscledata.ts";
+import { LIB } from "@spor-defteri/core/library";
+import { WEIGHTS } from "@spor-defteri/core/muscledata";
 
 // yeni hareket → temel hareket (payları birebir kopyalanır)
 const BASE: Record<string, string | null> = {

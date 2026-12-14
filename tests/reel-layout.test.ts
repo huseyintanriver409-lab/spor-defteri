@@ -1,8 +1,8 @@
 // @ts-expect-error Node types are not installed in this browser project.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
-const js = readFileSync(new URL('../src/app/bodymap.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../apps/web/src/styles.css', import.meta.url), 'utf8');
+const js = readFileSync(new URL('../apps/web/src/app/bodymap.js', import.meta.url), 'utf8');
 test('reel uses cached path bounds without changing shared artwork', () => {
   expect(js).toContain('document.getElementById(id).getBBox()');
   expect(js).toContain('viewBox="${reelViewBox(sex, side).join(" ")}');

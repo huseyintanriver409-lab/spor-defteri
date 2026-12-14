@@ -1,19 +1,19 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { DEFAULTS } from "../src/core/schema.ts";
-vi.mock("../src/app/store.js", () => ({ state: DEFAULTS(), $: vi.fn(), ask: vi.fn(), esc: String, fmt: String, ic: vi.fn(), save: vi.fn(), toast: vi.fn(), uid: vi.fn() }));
-vi.mock("../src/app/exercises.js", () => ({
+import { DEFAULTS } from "@spor-defteri/core/schema";
+vi.mock("../apps/web/src/app/store.js", () => ({ state: DEFAULTS(), $: vi.fn(), ask: vi.fn(), esc: String, fmt: String, ic: vi.fn(), save: vi.fn(), toast: vi.fn(), uid: vi.fn() }));
+vi.mock("../apps/web/src/app/exercises.js", () => ({
   isYoga: vi.fn((ex: string) => ex === "Mountain Pose"), isTimed: (ex: string) => ex === "Mountain Pose",
 }));
-vi.mock("../src/app/ui.js", () => ({}));
-vi.mock("../src/app/bodymap.js", () => ({}));
-vi.mock("../src/app/log.js", () => ({ bestOf: () => ({ e: 100 }) }));
-vi.mock("../src/app/live.js", () => ({}));
-vi.mock("../src/app/importer.js", () => ({}));
-vi.mock("../src/app/presets.js", () => ({}));
+vi.mock("../apps/web/src/app/ui.js", () => ({}));
+vi.mock("../apps/web/src/app/bodymap.js", () => ({}));
+vi.mock("../apps/web/src/app/log.js", () => ({ bestOf: () => ({ e: 100 }) }));
+vi.mock("../apps/web/src/app/live.js", () => ({}));
+vi.mock("../apps/web/src/app/importer.js", () => ({}));
+vi.mock("../apps/web/src/app/presets.js", () => ({}));
 // @ts-expect-error JavaScript app module
-import { state } from "../src/app/store.js";
+import { state } from "../apps/web/src/app/store.js";
 // @ts-expect-error JavaScript app module
-import { restFor } from "../src/app/programs.js";
+import { restFor } from "../apps/web/src/app/programs.js";
 beforeEach(() => Object.assign(state, DEFAULTS()));
 it("uses the live target and most recent recorded set, regardless of entry order", () => {
   state.live = { items: [{ ex: "Dumbbell Fly", reps: "8-12" }] };
@@ -38,7 +38,7 @@ it("resolves per-exercise overrides, numeric settings and yoga", () => {
 });
 
 // @ts-expect-error JavaScript app module
-import { isYoga } from "../src/app/exercises.js";
+import { isYoga } from "../apps/web/src/app/exercises.js";
 it.each([0, 30])("preserves rest preference %s across yoga and sport group changes", pref => {
   state.exPrefs["Mountain Pose"] = { rest: pref };
   for (const auto of [false, true]) {

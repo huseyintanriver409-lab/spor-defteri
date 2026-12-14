@@ -1,15 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
-import { LIB, CARDIO, YOGA } from "../src/core/library.ts";
-vi.mock("../src/app/store.js", async () => {
-  const schema = await import("../src/core/schema.ts");
-  const library = await import("../src/core/library.ts");
+import { LIB, CARDIO, YOGA } from "@spor-defteri/core/library";
+vi.mock("../apps/web/src/app/store.js", async () => {
+  const schema = await import("@spor-defteri/core/schema");
+  const library = await import("@spor-defteri/core/library");
   return { state: schema.DEFAULTS(), LIB: library.LIB, CARDIO: library.CARDIO, YOGA: library.YOGA, fmt: String };
 });
 // @ts-ignore app uses vanilla JavaScript
-import { state } from "../src/app/store.js";
+import { state } from "../apps/web/src/app/store.js";
 // @ts-ignore app uses vanilla JavaScript
-import { musclesOf, unassignedExercises, unmappedMuscles } from "../src/app/exercises.js";
-import { sessionLoad } from "../src/core/musclemap.ts";
+import { musclesOf, unassignedExercises, unmappedMuscles } from "../apps/web/src/app/exercises.js";
+import { sessionLoad } from "@spor-defteri/core/musclemap";
 
 describe("muscle assignment priority and unknown status", () => {
   it("overrides library weights and reset restores the defaults", () => {

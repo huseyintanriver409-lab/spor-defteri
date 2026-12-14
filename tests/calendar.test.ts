@@ -2,11 +2,11 @@ import { describe, it, expect, vi } from "vitest";
 import {
   eventId, sessionEventId, planEventId, dayEventId, plannedDates, plannedEvent, planSignature, pendingSessions, sessionEvent, runCalendar,
   CalendarMissing, TaskListMissing, plannedOn, type TasksClient, type Task, BACKFILL_DAYS, MAX_PER_RUN, MAX_PLAN_PER_RUN, HORIZON_DAYS, type CalendarClient, type CalendarState, type Session,
-} from "../src/core/calendar.ts";
-import { calendarClient } from "../src/sync/calendar.ts";
-import { tasksClient } from "../src/sync/tasks.ts";
-import { AuthError } from "../src/sync/drive.ts";
-import { withDefaults, mergeStates, DEFAULTS } from "../src/core/schema.ts";
+} from "@spor-defteri/core/calendar";
+import { calendarClient } from "@spor-defteri/sync/calendar";
+import { tasksClient } from "@spor-defteri/sync/tasks";
+import { AuthError } from "@spor-defteri/sync/drive";
+import { withDefaults, mergeStates, DEFAULTS } from "@spor-defteri/core/schema";
 
 const NOW = new Date(2026, 10, 1, 12, 0).getTime(); // 1 Kasım 2026 Pazar 12:00 (yerel)
 const H = 36e5;

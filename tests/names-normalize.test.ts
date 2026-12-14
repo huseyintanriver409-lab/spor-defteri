@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
-import { LIB } from "../src/core/library.ts";
-import { normalizeExerciseName, resolveExerciseName } from "../src/core/names.ts";
+import { LIB } from "@spor-defteri/core/library";
+import { normalizeExerciseName, resolveExerciseName } from "@spor-defteri/core/names";
 it("Turkish dotted/dotless I variants share one key", () => {
   const keys = new Set(["İlk", "ilk", "Ilk", "ılk", "ILK"].map(normalizeExerciseName));
   expect(keys.size).toBe(1);

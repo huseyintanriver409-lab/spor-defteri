@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { LIB, CARDIO, YOGA } from "../src/core/library.ts";
-import { canDo, filterByEquipment, EQUIPMENT, EQUIPMENT_IDS, requirementOf, sanitizeEquipment } from "../src/core/equipment.ts";
-import { NEW_EXERCISES } from "../src/core/new-exercises.ts";
-import { MUSCLES, rankForMuscle, weightsOf } from "../src/core/musclemap.ts";
-import { WEIGHTS, INFERENCE, EVIDENCE, STRETCH } from "../src/core/muscledata.ts";
-import { matchesExercise, resolveExerciseName, SEARCH_ALIASES } from "../src/core/names.ts";
-import { matchExercise } from "../src/core/importer.ts";
+import { LIB, CARDIO, YOGA } from "@spor-defteri/core/library";
+import { canDo, filterByEquipment, EQUIPMENT, EQUIPMENT_IDS, requirementOf, sanitizeEquipment } from "@spor-defteri/core/equipment";
+import { NEW_EXERCISES } from "@spor-defteri/core/new-exercises";
+import { MUSCLES, rankForMuscle, weightsOf } from "@spor-defteri/core/musclemap";
+import { WEIGHTS, INFERENCE, EVIDENCE, STRETCH } from "@spor-defteri/core/muscledata";
+import { matchesExercise, resolveExerciseName, SEARCH_ALIASES } from "@spor-defteri/core/names";
+import { matchExercise } from "@spor-defteri/core/importer";
 const strength = Object.entries(LIB).filter(([g]) => g !== CARDIO && g !== YOGA).flatMap(([, names]) => names);
 const musclesOf = (name: string) => { const w = WEIGHTS[resolveExerciseName(name)] ?? {}; return { ex: name, p: Object.keys(w).filter(m => w[m] >= .75), s: [], w }; };
 describe("equipment requirements", () => {

@@ -1,9 +1,9 @@
 // MCP sunucusu (Streamable HTTP, durumsuz): Yapay zekâ uygulaması JSON-RPC isteğini POST eder, cevap tek JSON olarak döner.
 // Araçlar kullanıcının Drive'daki Spor Defteri dosyasını okur ya da değiştirir; işin kendisi src/core/assistant.ts'te.
-import { addProgram, deleteLog, deleteProgram, history, logWorkouts, overview, setBaseline, setPlan, updateProgram } from "../../src/core/assistant.ts";
-import { stampChanges, takeSnapshot, withDefaults, type State } from "../../src/core/schema.ts";
-import { toPayload } from "../../src/core/sync.ts";
-import { AuthError, driveStore } from "../../src/sync/drive.ts";
+import { addProgram, deleteLog, deleteProgram, history, logWorkouts, overview, setBaseline, setPlan, updateProgram } from "../../packages/core/src/assistant.ts";
+import { stampChanges, takeSnapshot, withDefaults, type State } from "../../packages/core/src/schema.ts";
+import { toPayload } from "../../packages/core/src/sync.ts";
+import { AuthError, driveStore } from "../../packages/sync/src/drive.ts";
 
 const VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
 const INSTRUCTIONS = `Spor Defteri, kullanıcının antrenman defteri uygulaması. Bu araçlar kullanıcının Google Drive'daki verisini doğrudan okur ve değiştirir.

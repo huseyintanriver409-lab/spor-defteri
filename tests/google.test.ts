@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { DRIVE_SCOPE, CAL_SCOPE, PopupError, TOKEN_TIMEOUT_MS, requestToken, tokenScopes } from "../src/sync/google.ts";
-import { tokenRequestOptions } from "../src/sync/google.ts";
+import { DRIVE_SCOPE, CAL_SCOPE, PopupError, TOKEN_TIMEOUT_MS, requestToken, tokenScopes } from "../apps/web/src/sync/google.ts";
+import { tokenRequestOptions } from "../apps/web/src/sync/google.ts";
 
 const store: Record<string, string> = {};
 function setup(gis: any) {

@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { calendarTimeZone, dayEventId, DONE_MARK, lastCalendarSyncError, MAX_UNTIL_DAYS, planSignature, plannedDates, runCalendar, syncSince, TASK_MARK, type CalendarState, type Task } from "../src/core/calendar.ts";
-import { calendarClient } from "../src/sync/calendar.ts";
-import { tasksClient } from "../src/sync/tasks.ts";
-import { ymd } from "../src/core/dates.ts";
+import { calendarTimeZone, dayEventId, DONE_MARK, lastCalendarSyncError, MAX_UNTIL_DAYS, planSignature, plannedDates, runCalendar, syncSince, TASK_MARK, type CalendarState, type Task } from "@spor-defteri/core/calendar";
+import { calendarClient } from "@spor-defteri/sync/calendar";
+import { tasksClient } from "@spor-defteri/sync/tasks";
+import { ymd } from "@spor-defteri/core/dates";
 
 const now = new Date(2026, 10, 10, 12);
 const h = { now: +now, timeZone: "Europe/Istanbul", describeProgram: () => "", describeSession: () => ({ title: "", details: "" }) };

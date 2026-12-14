@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 // @ts-expect-error Node types are not installed; Vitest runs this in Node.
 import { readFileSync } from "node:fs";
-import { isUnilateral, LIB, UNILATERAL } from "../src/core/library.ts";
-import { completeSide, pendingSide, type SideWorkout } from "../src/core/unilateral.ts";
-import type { WorkSet } from "../src/core/training.ts";
-import { work, volume } from "../src/core/training.ts";
-import { DEFAULTS, withDefaults } from "../src/core/schema.ts";
+import { isUnilateral, LIB, UNILATERAL } from "@spor-defteri/core/library";
+import { completeSide, pendingSide, type SideWorkout } from "@spor-defteri/core/unilateral";
+import type { WorkSet } from "@spor-defteri/core/training";
+import { work, volume } from "@spor-defteri/core/training";
+import { DEFAULTS, withDefaults } from "@spor-defteri/core/schema";
 
 describe("unilateral workout", () => {
   it.each(["Cable Woodchopper", "Bulgarian Split Squat", "Single-Arm Cable Row", "Single-Leg RDL", "Reverse Lunge", "Single-Arm Dumbbell Press"])("marks %s", name => expect(isUnilateral(name)).toBe(true));
@@ -58,7 +58,7 @@ describe("unilateral workout", () => {
   });
 });
 it("body profile fields stay together outside training settings", () => {
-  const html = readFileSync("spor-defteri.html", "utf8");
+  const html = readFileSync("apps/web/spor-defteri.html", "utf8");
   const general = html.slice(html.indexOf('data-i18n="html.general_settings_title"')).split("</details>")[0];
   const training = html.slice(html.indexOf('data-i18n="html.train_settings_title"')).split("</details>")[0];
   const body = html.slice(html.indexOf('data-i18n="html.profile_body_title"')).split('<details')[0];

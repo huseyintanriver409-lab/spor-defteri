@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { experienceMode, experienceMultiplier, recoveryMap, sorenessPossible } from "../src/core/recovery.ts";
-import { fatigueTier } from "../src/core/musclemap.ts";
-import { parse } from "../src/core/dates.ts";
-import { DEFAULTS, mergeStates, withDefaults } from "../src/core/schema.ts";
+import { experienceMode, experienceMultiplier, recoveryMap, sorenessPossible } from "@spor-defteri/core/recovery";
+import { fatigueTier } from "@spor-defteri/core/musclemap";
+import { parse } from "@spor-defteri/core/dates";
+import { DEFAULTS, mergeStates, withDefaults } from "@spor-defteri/core/schema";
 
 const at = (d: string) => parse(d).getTime() + 18 * 36e5;
 const mul = (dates: string[], now: string) => experienceMultiplier(dates, {}, at(now));

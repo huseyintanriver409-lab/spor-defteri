@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { dropProgram, fillWeek, keepRotation, progIdOn, startRotation, type Plan } from "../src/core/plan.ts";
-import { plannedDates, planSignature } from "../src/core/calendar.ts";
+import { dropProgram, fillWeek, keepRotation, progIdOn, startRotation, type Plan } from "@spor-defteri/core/plan";
+import { plannedDates, planSignature } from "@spor-defteri/core/calendar";
 
 // 5 Kasım 2026 Perşembe; o haftanın pazartesisi 2 Kasım
 const THU = new Date(2026, 10, 5);

@@ -1,11 +1,11 @@
-import { exerciseRestSeconds } from "../src/core/rest.ts";
+import { exerciseRestSeconds } from "@spor-defteri/core/rest";
 import { describe, it, expect } from "vitest";
-import { LIB, YOGA, CARDIO, isUnilateral } from "../src/core/library.ts";
-import { timedExercise, work, volume } from "../src/core/training.ts";
-import { completeSide, pendingSide, type SideWorkout } from "../src/core/unilateral.ts";
-import { DEFAULTS, withDefaults } from "../src/core/schema.ts";
-import { autoYogaHold, recordAllowed, programVisible, sportGroup, activityDates, calendarLoad, practiceSeconds } from "../src/core/yoga.ts";
-import { computeWeekStreak } from "../src/core/streak.ts";
+import { LIB, YOGA, CARDIO, isUnilateral } from "@spor-defteri/core/library";
+import { timedExercise, work, volume } from "@spor-defteri/core/training";
+import { completeSide, pendingSide, type SideWorkout } from "@spor-defteri/core/unilateral";
+import { DEFAULTS, withDefaults } from "@spor-defteri/core/schema";
+import { autoYogaHold, recordAllowed, programVisible, sportGroup, activityDates, calendarLoad, practiceSeconds } from "@spor-defteri/core/yoga";
+import { computeWeekStreak } from "@spor-defteri/core/streak";
 const groupOf = (ex: string) => Object.keys(LIB).find(g => LIB[g].includes(ex)) || "Diğer";
 describe("timed yoga flow", () => {
   it("defaults to zero, preserves preferences and sport rest", () => {

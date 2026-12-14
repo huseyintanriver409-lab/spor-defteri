@@ -2,7 +2,7 @@
 import { readdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-const load = async l => (await import(pathToFileURL(resolve("src/i18n", l, "index.ts")).href)).default;
+const load = async l => (await import(pathToFileURL(resolve("packages/core/src/i18n", l, "index.ts")).href)).default;
 let tr, en;
 try { [tr, en] = [await load("tr"), await load("en")]; }
 catch (e) { console.error("TS dosyaları doğrudan yüklenemedi (Node 22.6+ gerekir, --experimental-strip-types):", e.message); process.exit(1); }

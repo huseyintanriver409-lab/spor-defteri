@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { mergeExercise } from "../src/core/merge.ts";
-import { DEFAULTS, stampChanges, takeSnapshot, withDefaults } from "../src/core/schema.ts";
+import { mergeExercise } from "@spor-defteri/core/merge";
+import { DEFAULTS, stampChanges, takeSnapshot, withDefaults } from "@spor-defteri/core/schema";
 
 const make = () => withDefaults({
   ...DEFAULTS(), v: 2,
@@ -43,5 +43,16 @@ describe("hareket birleştirme", () => {
   it("aynı ya da boş hareket seçilemez", () => {
     expect(() => mergeExercise(make(), "Deadlift", "Deadlift")).toThrow();
     expect(() => mergeExercise(make(), "", "Deadlift")).toThrow();
+  });
+
+  it("exMuscles birleştirmede opsiyonel now parametresini deterministik damga olarak kullanır", () => {
+    const s = make();
+    s.exMuscles = { "Conventional Deadlift": { Hamstring: 1 } };
+    s.exMusclesU = { "Conventional Deadlift": 10 };
+    mergeExercise(s, "Conventional Deadlift", "Deadlift", 9999);
+    expect(s.exMuscles["Deadlift"]).toEqual({ Hamstring: 1 });
+    expect(s.exMuscles["Conventional Deadlift"]).toBeUndefined();
+    expect(s.exMusclesU["Deadlift"]).toBe(9999);
+    expect(s.exMusclesU["Conventional Deadlift"]).toBe(9999);
   });
 });

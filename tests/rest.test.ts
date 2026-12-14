@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { autoRestSeconds, exerciseRestSeconds, supersetRestSeconds } from "../src/core/rest.ts";
-import { DEFAULTS, withDefaults, mergeStates, SETTINGS } from "../src/core/schema.ts";
+import { autoRestSeconds, exerciseRestSeconds, supersetRestSeconds } from "@spor-defteri/core/rest";
+import { DEFAULTS, withDefaults, mergeStates, SETTINGS } from "@spor-defteri/core/schema";
 
 describe("automatic rest", () => {
   const single = { ex: "Dumbbell Fly" };

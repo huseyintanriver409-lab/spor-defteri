@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { EX_RENAMES, canonicalEx, migrateExNames } from "../src/core/renames.ts";
-import { LIB } from "../src/core/library.ts";
-import { matchExercise, parseProgram } from "../src/core/importer.ts";
-import { DEFAULTS, withDefaults, mergeStates } from "../src/core/schema.ts";
-import { syncOnce } from "../src/core/sync.ts";
+import { EX_RENAMES, canonicalEx, migrateExNames } from "@spor-defteri/core/renames";
+import { LIB } from "@spor-defteri/core/library";
+import { matchExercise, parseProgram } from "@spor-defteri/core/importer";
+import { DEFAULTS, withDefaults, mergeStates } from "@spor-defteri/core/schema";
+import { syncOnce } from "@spor-defteri/core/sync";
 
 const known = Object.values(LIB).flat();
 

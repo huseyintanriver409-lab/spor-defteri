@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
-import { DEFAULTS } from "../src/core/schema.ts";
+import { DEFAULTS } from "@spor-defteri/core/schema";
 const env = vi.hoisted(() => {
   const nodes = new Map<string, any>();
   const node = (key: string): any => {
@@ -17,37 +17,37 @@ const env = vi.hoisted(() => {
   };
   return { node, nodes };
 });
-vi.mock("../src/app/store.js", async () => ({
-  ...await import("../src/core/library.ts"),
+vi.mock("../apps/web/src/app/store.js", async () => ({
+  ...await import("@spor-defteri/core/library"),
   state: DEFAULTS(), $: env.node, esc: String, fmt: String, ic: () => "", save: vi.fn(),
   toast: vi.fn(), uid: () => "id", ask: vi.fn(), setState: vi.fn(),
 }));
-vi.mock("../src/app/ui.js", () => Object.fromEntries([
+vi.mock("../apps/web/src/app/ui.js", () => Object.fromEntries([
   "buzz", "closeSheet", "keepAwake", "openPicker", "openSheet", "refreshAll", "sheetHead", "showTab", "undoable",
 ].map(k => [k, vi.fn()])));
-vi.mock("../src/app/log.js", () => ({ barFor: () => 0, bestOf: () => ({ n: 1, w: 20, e: 25 }), bestSecOf: () => 10 }));
-vi.mock("../src/app/programs.js", async () => {
+vi.mock("../apps/web/src/app/log.js", () => ({ barFor: () => 0, bestOf: () => ({ n: 1, w: 20, e: 25 }), bestSecOf: () => 10 }));
+vi.mock("../apps/web/src/app/programs.js", async () => {
   // @ts-expect-error App modules are JavaScript; exercised through Vitest.
-  const { state } = await import("../src/app/store.js");
-  const { exerciseRestSeconds } = await import("../src/core/rest.ts");
+  const { state } = await import("../apps/web/src/app/store.js");
+  const { exerciseRestSeconds } = await import("@spor-defteri/core/rest");
   // @ts-expect-error App modules are JavaScript; exercised through Vitest.
-  const { isYoga } = await import("../src/app/exercises.js");
+  const { isYoga } = await import("../apps/web/src/app/exercises.js");
   return { at: vi.fn(), defaultInc: () => 2, defaultStep: () => 2, exPref: (ex: string, k: string) => state.exPrefs[ex]?.[k],
     overloadStep: () => 2, stepFor: () => 2, ssLabels: (items: unknown[]) => items.map(() => ""),
     restFor: (ex: string) => exerciseRestSeconds({ ex, yoga: isYoga(ex) }, state.rest, state.restAuto, state.exPrefs[ex]?.rest) };
 });
-vi.mock("../src/app/tools.js", () => ({
+vi.mock("../apps/web/src/app/tools.js", () => ({
   PLATES: [], audio: null, beep: vi.fn(), mmss: String, pfmt: String, plateText: String,
   platesFor: () => ({ used: [], rest: 0 }), renderFocusRest: vi.fn(), setAudio: vi.fn(), startTimer: vi.fn(), stopTimer: vi.fn(),
 }));
-vi.mock("../src/app/cloud.js", () => ({ runCal: vi.fn(), runSync: vi.fn() }));
-vi.mock("../src/app/streak.js", () => ({ celebrateStreak: vi.fn() }));
+vi.mock("../apps/web/src/app/cloud.js", () => ({ runCal: vi.fn(), runSync: vi.fn() }));
+vi.mock("../apps/web/src/app/streak.js", () => ({ celebrateStreak: vi.fn() }));
 // @ts-expect-error App modules are JavaScript; exercised through Vitest.
-import { state, toast, ask } from "../src/app/store.js";
+import { state, toast, ask } from "../apps/web/src/app/store.js";
 // @ts-expect-error App modules are JavaScript; exercised through Vitest.
-import { checkStaleWorkout, renderFocus, toggleHold, hold, fDraft, completeSet, openExPrefs, resetHold, finishHold, addFocusExercise, finishWorkout, removeDoneSet, startQuickWorkout, workDone } from "../src/app/live.js";
+import { checkStaleWorkout, renderFocus, toggleHold, hold, fDraft, completeSet, openExPrefs, resetHold, finishHold, addFocusExercise, finishWorkout, removeDoneSet, startQuickWorkout, workDone } from "../apps/web/src/app/live.js";
 // @ts-expect-error App modules are JavaScript; exercised through Vitest.
-import { startTimer } from "../src/app/tools.js";
+import { startTimer } from "../apps/web/src/app/tools.js";
 beforeEach(() => {
   resetHold();
   vi.stubGlobal("document", { body: { classList: { toggle() {}, remove() {} } } });
@@ -159,7 +159,7 @@ it("early manual plank completion preserves sport behavior", () => {
 });
 it("deletes immediately without confirmation and restores through undo", async () => {
  // @ts-expect-error App modules are JavaScript; exercised through Vitest.
- const { undoable } = await import("../src/app/ui.js");
+ const { undoable } = await import("../apps/web/src/app/ui.js");
  state.live = { start: Date.now(), date: "2026-11-10", idx: 0, items: [{ ex: "Mountain Pose", sets: 1 }] };
  const entry = { id: "e", date: state.live.date, ex: "Mountain Pose", sets: [{ sec: 30 }] };
  state.entries = [entry];
@@ -183,9 +183,9 @@ it("quick flow uses its generated target and preserves earlier daily practice", 
 });
 
 // @ts-expect-error JavaScript app surface.
-import { buzz, keepAwake } from "../src/app/ui.js";
+import { buzz, keepAwake } from "../apps/web/src/app/ui.js";
 // @ts-expect-error JavaScript app surface.
-import { cancelHold } from "../src/app/live.js";
+import { cancelHold } from "../apps/web/src/app/live.js";
 it("Y1/Y2: side and pose transitions differ, wake stays on through flow and releases at end", () => {
   start("Warrior II");
   vi.advanceTimersByTime(33000);
@@ -204,11 +204,11 @@ it("Y2: cancelling preparation releases wake lock", () => {
 
 it("finishes, notifies, syncs and celebrates even when summary rendering throws", async () => {
  // @ts-expect-error JavaScript app surface.
- const { openSheet, showTab } = await import("../src/app/ui.js");
+ const { openSheet, showTab } = await import("../apps/web/src/app/ui.js");
  // @ts-expect-error JavaScript app surface.
- const { runSync, runCal } = await import("../src/app/cloud.js");
+ const { runSync, runCal } = await import("../apps/web/src/app/cloud.js");
  // @ts-expect-error JavaScript app surface.
- const { celebrateStreak } = await import("../src/app/streak.js");
+ const { celebrateStreak } = await import("../apps/web/src/app/streak.js");
  state.live = { start: Date.now(), date: "day", sessionId: "current", idx: 0, items: [{ ex: "Deadlift", sets: 1 }] };
  state.entries = [{ id: "e", date: "day", ex: "Deadlift", sets: [{ r: 8, sid: "current" }] }];
  vi.mocked(ask).mockResolvedValueOnce(true);
@@ -246,7 +246,7 @@ it("auto-finishes stale workouts once and schedules both syncs", async () => {
   expect(state.sessions).toHaveLength(1);
   vi.advanceTimersByTime(1000);
   // @ts-expect-error App module exercised through Vitest.
-  const { runSync, runCal } = await import("../src/app/cloud.js");
+  const { runSync, runCal } = await import("../apps/web/src/app/cloud.js");
   expect(runSync).toHaveBeenCalledWith(false);
   expect(runCal).toHaveBeenCalledWith(false);
 });

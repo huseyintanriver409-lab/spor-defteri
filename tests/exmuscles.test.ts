@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULTS, withDefaults, takeSnapshot, stampChanges, mergeStates } from "../src/core/schema.ts";
-import { migrateExNames } from "../src/core/renames.ts";
-import { mergeExercise } from "../src/core/merge.ts";
+import { DEFAULTS, withDefaults, takeSnapshot, stampChanges, mergeStates } from "@spor-defteri/core/schema";
+import { migrateExNames } from "@spor-defteri/core/renames";
+import { mergeExercise } from "@spor-defteri/core/merge";
 
 describe("persistent muscle assignments", () => {
   it("defaults old backups and round-trips assignments", () => {

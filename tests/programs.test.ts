@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { PROGRAMS, recommend, weeklyPlan, PLAN_DAYS, type Answers, type Level, type Goal, type Equip } from "../src/core/programs.ts";
-import { LIB } from "../src/core/library.ts";
+import { PROGRAMS, recommend, weeklyPlan, PLAN_DAYS, type Answers, type Level, type Goal, type Equip } from "@spor-defteri/core/programs";
+import { LIB } from "@spor-defteri/core/library";
 
 const allNames = new Set(Object.values(LIB).flat());
 

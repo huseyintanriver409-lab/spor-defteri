@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { entryBaseline, plannedSessionItems, sessionEntries, targetSets } from "../src/core/session-load.ts";
+import { entryBaseline, plannedSessionItems, sessionEntries, targetSets } from "@spor-defteri/core/session-load";
 
 it("finish summary excludes earlier sets and new warmups on the same day", () => {
   const entries = [{ id: "a", ex: "Back Squat", date: "2026-11-11", sets: [{ r: 5 }] }];
@@ -20,8 +20,8 @@ it("planned totals aggregate repeated exercises and retain recorded removed exer
     .toEqual([{ ex: "A", sets: 12 }, { ex: "B", sets: 0 }, { ex: "C", sets: 2 }]);
 });
 
-import { DEFAULTS, mergeStates, withDefaults } from "../src/core/schema.ts";
-import { mergeExercise } from "../src/core/merge.ts";
+import { DEFAULTS, mergeStates, withDefaults } from "@spor-defteri/core/schema";
+import { mergeExercise } from "@spor-defteri/core/merge";
 
 it("session stamps survive two same-day workouts, history deletion and exercise merge", () => {
   const s = DEFAULTS();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { work, volume, e1rm, warmupSets, platesFor, liftScore, repRange, overloadDecision } from "../src/core/training.ts";
+import { work, volume, e1rm, warmupSets, platesFor, liftScore, repRange, overloadDecision } from "@spor-defteri/core/training";
 
 describe("hacim ve 1RM", () => {
   it("ısınma setleri hacme girmez, metin değerler sayıya çevrilir", () => {

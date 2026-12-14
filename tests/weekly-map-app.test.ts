@@ -1,18 +1,21 @@
 // @ts-nocheck
-import { beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { setLangStore } from "@spor-defteri/core/i18n";
 const stub = () => new Proxy(function () {}, {
   get: (_t, k) => k === Symbol.toPrimitive ? () => "" : k === "length" ? 0 : stub(),
   apply: () => stub(), construct: () => stub(), set: () => true,
 });
 let map, state, programWeek, preference = "tr";
 beforeAll(async () => {
+  setLangStore({ get: () => preference, set() {} });
   const ls = { getItem: k => k === "sporDefteri.lang" ? preference : null, setItem: () => {}, removeItem: () => {} };
   vi.stubGlobal("localStorage", ls); vi.stubGlobal("sessionStorage", ls);
   for (const g of ["document", "window", "navigator", "matchMedia", "addEventListener", "requestAnimationFrame"]) vi.stubGlobal(g, stub());
-  map = await import("../src/app/bodymap.js");
-  ({ state } = await import("../src/app/store.js"));
-  ({ programWeek } = await import("../src/app/weekly-map.js"));
+  map = await import("../apps/web/src/app/bodymap.js");
+  ({ state } = await import("../apps/web/src/app/store.js"));
+  ({ programWeek } = await import("../apps/web/src/app/weekly-map.js"));
 });
+afterAll(() => setLangStore(null));
 it("session legend contains only painted ranges and neutral stretch label", () => {
   const html = map.legend("session", new Set(["g-dusuk", "g-iyi", "g-hasar"]));
   expect(html).toContain("&lt;1"); expect(html).toContain("5–7"); expect(html).toContain("Gerilme 12,5+");

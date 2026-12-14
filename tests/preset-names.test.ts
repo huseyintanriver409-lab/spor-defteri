@@ -1,9 +1,10 @@
-﻿import { afterEach, describe, expect, it, vi } from "vitest";
-import { PROGRAMS, programById, programName, presetSessionIndex, presetSessionName } from "../src/core/programs.ts";
-import { plannedEvent } from "../src/core/calendar.ts";
-import { DEFAULT_PLAN } from "../src/core/schema.ts";
-const language = (value: string) => vi.stubGlobal("localStorage", { getItem: () => value });
-afterEach(() => vi.unstubAllGlobals());
+import { afterEach, describe, expect, it } from "vitest";
+import { setLangStore } from "@spor-defteri/core/i18n";
+import { PROGRAMS, programById, programName, presetSessionIndex, presetSessionName } from "@spor-defteri/core/programs";
+import { plannedEvent } from "@spor-defteri/core/calendar";
+import { DEFAULT_PLAN } from "@spor-defteri/core/schema";
+const language = (value: string) => setLangStore({ get: () => value, set() {} });
+afterEach(() => setLangStore(null));
 describe("saved preset names", () => {
   it("localizes every session of all twelve presets in both directions after JSON storage", () => {
     for (const from of ["tr", "en"]) {

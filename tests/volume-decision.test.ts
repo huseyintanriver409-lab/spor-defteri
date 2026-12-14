@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { beginnerVolumePlan, volumeStartDate } from '../src/core/beginner-volume.ts';
+import { beginnerVolumePlan, volumeStartDate } from '@spor-defteri/core/beginner-volume';
 const program = { id: 'p', selectedDate: '2026-11-01', items: [{ ex: 'Squat', sets: 5, reps: '5', ss: true }] };
 const input = { program, today: '2026-11-01', profile: { exp: 'new' as const, expAt: new Date('2026-11-01T12:00:00').getTime() } };
 it('offers a card, accepts fewer live sets and preserves the persisted program and item metadata', () => {

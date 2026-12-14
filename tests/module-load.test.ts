@@ -8,7 +8,7 @@ const stub = (): any => new Proxy(function () {}, {
   get: (_t, k) => k === Symbol.toPrimitive ? () => "" : k === "length" ? 0 : stub(),
   apply: () => stub(), construct: () => stub(), set: () => true,
 });
-const mods: string[] = (readdirSync(new URL("../src/app", import.meta.url)) as string[]).filter(f => f.endsWith(".js")).sort();
+const mods: string[] = (readdirSync(new URL("../apps/web/src/app", import.meta.url)) as string[]).filter(f => f.endsWith(".js")).sort();
 beforeEach(() => {
   vi.resetModules();
   const mem = new Map<string, string>();
@@ -18,9 +18,9 @@ beforeEach(() => {
   for (const g of ["navigator", "matchMedia", "addEventListener", "requestAnimationFrame", "setInterval"]) if (g !== "setInterval") vi.stubGlobal(g, stub());
 });
 it("app.js entry order: store.js first, then every app module, loads without throwing", { timeout: 30000 }, async () => {
-  await import("../src/app/store.js");
-  for (const m of mods) await import(/* @vite-ignore */ `../src/app/${m}`);
+  await import("../apps/web/src/app/store.js");
+  for (const m of mods) await import(/* @vite-ignore */ `../apps/web/src/app/${m}`);
 });
 it.each(mods)("%s loads as the first entry of a fresh module graph", { timeout: 30000 }, async m => {
-  await expect(import(/* @vite-ignore */ `../src/app/${m}`)).resolves.toBeTruthy();
+  await expect(import(/* @vite-ignore */ `../apps/web/src/app/${m}`)).resolves.toBeTruthy();
 });

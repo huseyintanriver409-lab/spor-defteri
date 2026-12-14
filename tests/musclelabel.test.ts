@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MUSCLES, MUSCLE_COMMON, MUSCLE_LABEL, muscleLabel, muscleSearchText } from "../src/core/musclemap.ts";
+import { MUSCLES, MUSCLE_COMMON, MUSCLE_LABEL, muscleLabel, muscleSearchText } from "@spor-defteri/core/musclemap";
 
 describe("kas görünen adları", () => {
   it("18 kasın hepsinin anatomik ve yaygın adı var", () => {

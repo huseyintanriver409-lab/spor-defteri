@@ -1,0 +1,103 @@
+/* Çeviri altyapısı (DOM'suz, bağımlılıksız; web, React Native, node/MCP'de doğrudan import edilebilir).
+   Sözlükler: packages/core/src/i18n/<tr|en>/<ad_alani>.ts, her biri `export default { anahtar: "metin" }`; ad alanları
+   packages/core/src/i18n/<dil>/index.ts içinde toplanır. Yeni ad alanı: iki dilde dosya aç + iki index'e birer satır ekle.
+   Anahtar "ad_alani.anahtar" biçimindedir; küçük harf ve alt çizgi. HTML içeren metnin anahtarı "_html" ile biter
+   (data-i18n-html / innerHTML). Çoğul için ayrı anahtar (ör. set_one, set_many). Yer tutucu: {ad}, t(k, {ad: 3}).
+   Geri düşüş: etkin dil -> tr -> anahtarın kendisi. Dil tercihi cihaza özeldir (Drive'a eşitlenmez); platform açılışta
+   setLangStore ve setSystemLangProvider ile kendi depolama/sistem dili adaptörünü bağlar. */
+import trDict from "./i18n/tr/index.ts";
+import enDict from "./i18n/en/index.ts";
+
+export type Lang = "tr" | "en";
+export type LangPref = "system" | "tr" | "en";
+export const LANG_KEY = "sporDefteri.lang";
+
+export interface LangStore {
+  get(): string | null;
+  set(val: string): void;
+}
+
+const DICTS: Record<Lang, Record<string, Record<string, string>>> = { tr: trDict, en: enDict };
+
+let langStore: LangStore | null = null;
+let systemLangProvider: (() => string) | null = null;
+let memPref: LangPref | null = null;
+const listeners = new Set<(lang: Lang) => void>();
+
+function notify(next: Lang): void {
+  for (const fn of [...listeners]) fn(next);
+}
+
+export const detectLang = (navLang?: string): Lang => (navLang || "").toLowerCase().startsWith("tr") ? "tr" : "en";
+
+export function setLangStore(store: LangStore | null): void {
+  const prev = lang();
+  langStore = store;
+  if (store === null) memPref = null;
+  const next = lang();
+  if (next !== prev) notify(next);
+}
+
+export function setSystemLangProvider(fn: (() => string) | null): void {
+  const prev = lang();
+  systemLangProvider = fn;
+  const next = lang();
+  if (next !== prev) notify(next);
+}
+
+export function onLangChange(fn: (lang: Lang) => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+export function getLangPref(): LangPref {
+  if (langStore) {
+    try {
+      const v = langStore.get();
+      if (v === "tr" || v === "en" || v === "system") return v;
+    } catch { /* yok say */ }
+  } else if (memPref) {
+    return memPref;
+  }
+  return systemLangProvider ? "system" : "tr";
+}
+
+export function setLangPref(p: LangPref): void {
+  const prev = lang();
+  if (langStore) {
+    try { langStore.set(p); } catch { /* yok say */ }
+  } else {
+    memPref = p;
+  }
+  const next = lang();
+  if (next !== prev) notify(next);
+}
+
+export function lang(): Lang {
+  const p = getLangPref();
+  if (p === "tr" || p === "en") return p;
+  if (systemLangProvider) {
+    try { return detectLang(systemLangProvider()); } catch { /* yok say */ }
+  }
+  return "tr";
+}
+
+export const locale = (): string => lang() === "tr" ? "tr-TR" : "en-US";
+
+export function t(key: string, vars?: Record<string, string | number>): string {
+  const i = key.indexOf("."), ns = key.slice(0, i), k = key.slice(i + 1);
+  let s = i < 0 ? undefined : DICTS[lang()][ns]?.[k] ?? DICTS.tr[ns]?.[k];
+  if (s === undefined) s = key;
+  return vars ? s.replace(/\{(\w+)\}/g, (m, n) => n in vars ? String(vars[n]) : m) : s;
+}
+
+export const fmtNum = (n: number, opts?: Intl.NumberFormatOptions): string => new Intl.NumberFormat(locale(), opts).format(n);
+export const fmtDate = (d: Date | number, opts?: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(locale(), opts).format(d);
+
+// Arama için: dile duyarlı küçültme (görünen metin için de kullanılabilir)
+export const lower = (s: string): string => s.toLocaleLowerCase(lang());
+// Arama karşılaştırması: küçült, ı -> i, aksanları sadeleştir (Incline = incline = İncline, şınav = sinav)
+export const searchFold = (s: string): string =>
+  lower(s).replace(/ı/g, "i").normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+export const tCount = (key: string, n: number): string => t(n === 1 ? key + "_one" : key, { n });

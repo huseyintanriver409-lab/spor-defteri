@@ -1,5 +1,5 @@
-import uiSrc from "../src/app/ui.js?raw";
-import librarySrc from "../src/app/library.js?raw";
+import uiSrc from "../apps/web/src/app/ui.js?raw";
+import librarySrc from "../apps/web/src/app/library.js?raw";
 import { describe, expect, it } from "vitest";
 
 const src = (f: string) => (f === "ui.js" ? uiSrc : librarySrc) as string;

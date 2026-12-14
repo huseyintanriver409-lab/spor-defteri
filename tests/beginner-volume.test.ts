@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { beginnerVolumeSuggestion, type BeginnerVolumeInput } from "../src/core/recovery.ts";
+import { beginnerVolumeSuggestion, type BeginnerVolumeInput } from "@spor-defteri/core/recovery";
 const input = (): BeginnerVolumeInput => ({ programId: "5x5", days: [{ items: [{ ex: "Squat", sets: 5 }, { ex: "Press", sets: 5 }] }], mode: "new", startDate: "2026-11-01", today: "2026-11-01" });
 it("suggests 3 sets for new + 5x5 + day 1 without changing the source", () => {
   const data = input(), before = structuredClone(data), out = beginnerVolumeSuggestion(data)!;
