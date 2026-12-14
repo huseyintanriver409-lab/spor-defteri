@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-// @ts-expect-error Node types are not installed; Vitest runs this in Node.
 import { readFileSync } from "node:fs";
 import { isUnilateral, LIB, UNILATERAL } from "@spor-defteri/core/library";
 import { completeSide, pendingSide, type SideWorkout } from "@spor-defteri/core/unilateral";

@@ -67,6 +67,7 @@ export async function driveAccount(token: string, fetchFn: typeof fetch = fetch)
 
 export interface AppDataFileInspection {
   exists: boolean;
+  totalMatchingFiles: number;
   fileId: string | null;
   modifiedTime: string | null;
   content: string | null;
@@ -83,12 +84,18 @@ export async function inspectAppDataFile(token: string, fetchFn: typeof fetch = 
   const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
   const listRes = await call(`${API}?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`);
   const { files }: any = await listRes.json();
-  if (!files || !files.length) return { exists: false, fileId: null, modifiedTime: null, content: null };
+  if (!Array.isArray(files) || !files.length) {
+    return { exists: false, totalMatchingFiles: 0, fileId: null, modifiedTime: null, content: null };
+  }
   const file = files[0];
+  if (!file?.id) {
+    return { exists: false, totalMatchingFiles: files.length, fileId: null, modifiedTime: null, content: null };
+  }
   const content = await (await call(`${API}/${file.id}?alt=media`)).text();
   return {
     exists: true,
-    fileId: String(file.id || ""),
+    totalMatchingFiles: files.length,
+    fileId: String(file.id),
     modifiedTime: file.modifiedTime ? String(file.modifiedTime) : null,
     content,
   };

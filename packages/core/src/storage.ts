@@ -2,6 +2,9 @@
    Yüklemede her zaman withDefaults + takeSnapshot, kaydetmeden önce her zaman stampChanges sırasını korur. */
 import { DEFAULTS, SCHEMA, stampChanges, takeSnapshot, withDefaults, type Snapshot, type State } from "./schema.ts";
 
+const makeDeviceId = (): string =>
+  "d-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
 export const STORAGE_KEY = "sporDefteri.v1";
 
 export interface KeyValueStore {
@@ -20,10 +23,12 @@ export async function loadAppState(store: KeyValueStore, key = STORAGE_KEY): Pro
   const raw = await store.get(key);
   if (!raw) {
     const state = DEFAULTS();
+    if (!state.deviceId) state.deviceId = makeDeviceId();
     return { state, snapshot: takeSnapshot(state), found: false };
   }
   const parsed: unknown = JSON.parse(raw);
   const state = withDefaults(parsed);
+  if (!state.deviceId) state.deviceId = makeDeviceId();
   return { state, snapshot: takeSnapshot(state), found: true };
 }
 

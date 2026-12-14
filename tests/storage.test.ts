@@ -79,7 +79,7 @@ describe("sync/drive inspectAppDataFile (salt-okunur)", () => {
       return { ok: true, status: 200, json: async () => ({ files: [] }), text: async () => "" };
     };
     const res = await inspectAppDataFile("tok", fetchFn);
-    expect(res).toEqual({ exists: false, fileId: null, modifiedTime: null, content: null });
+    expect(res).toEqual({ exists: false, totalMatchingFiles: 0, fileId: null, modifiedTime: null, content: null });
     expect(calls).toHaveLength(1);
     expect(calls[0].method).toBeUndefined();
   });
@@ -98,7 +98,7 @@ describe("sync/drive inspectAppDataFile (salt-okunur)", () => {
       return { ok: true, status: 200, json: async () => ({}), text: async () => '{"v":2}' };
     };
     const res = await inspectAppDataFile("tok", fetchFn);
-    expect(res).toEqual({ exists: true, fileId: "f-42", modifiedTime: "2026-12-14T10:00:00Z", content: '{"v":2}' });
+    expect(res).toEqual({ exists: true, totalMatchingFiles: 1, fileId: "f-42", modifiedTime: "2026-12-14T10:00:00Z", content: '{"v":2}' });
     expect(calls).toHaveLength(2);
     expect(calls.every(c => c.method === undefined)).toBe(true);
   });

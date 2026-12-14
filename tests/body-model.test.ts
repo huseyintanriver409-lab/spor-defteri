@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bodyModel, setGender } from "@spor-defteri/core/body-model";
 import { DEFAULTS, withDefaults } from "@spor-defteri/core/schema";
-// @ts-expect-error Node types are not installed.
 import { readFileSync } from "node:fs";
 
 describe("independent body model", () => {

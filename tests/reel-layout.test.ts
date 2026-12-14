@@ -1,4 +1,3 @@
-// @ts-expect-error Node types are not installed in this browser project.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 const css = readFileSync(new URL('../apps/web/src/styles.css', import.meta.url), 'utf8');
