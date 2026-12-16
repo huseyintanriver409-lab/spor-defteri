@@ -16,6 +16,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ? "io.github.huseyintanriver409lab.spordefteri"
         : "io.github.huseyintanriver409lab.spordefteri.dev",
       versionCode: 4,
+      permissions: [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.VIBRATE",
+      ],
     },
     ios: {
       bundleIdentifier: isProd
@@ -25,6 +30,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       "expo-router",
       "@react-native-google-signin/google-signin",
+      "expo-notifications",
+      "expo-localization",
+      "expo-sharing",
     ],
     experiments: {
       typedRoutes: true,
