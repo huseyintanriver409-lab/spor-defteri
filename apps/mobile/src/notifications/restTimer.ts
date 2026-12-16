@@ -96,11 +96,11 @@ export function triggerHaptic(kind: HapticKind, enabled: boolean): void {
   if (!enabled) return;
   try {
     if (kind === "set") {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     } else if (kind === "restDone") {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } else if (kind === "finish") {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
   } catch {
     // Cihaz desteklemiyorsa yok say

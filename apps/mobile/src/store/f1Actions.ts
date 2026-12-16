@@ -335,11 +335,16 @@ export function finishLiveSession(state: State, now = Date.now()): FinishLiveRes
   const live = state.live as LiveSession | null;
   if (!live) return { finished: false, session: null };
 
-  const hasDaySets = state.entries.some(
-    e => e.date === live.date && Array.isArray(e.sets) && e.sets.length > 0,
-  );
+  const hasSessionSets =
+    live.items.some(it => (it.done ?? 0) > 0) ||
+    state.entries.some(
+      e =>
+        e.date === live.date &&
+        Array.isArray(e.sets) &&
+        e.sets.some((s: any) => s && s.sid === live.sessionId),
+    );
   let session: Stamped | null = null;
-  if (hasDaySets) {
+  if (hasSessionSets) {
     session = {
       id: makeId(now),
       date: live.date,

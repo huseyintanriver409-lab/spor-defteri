@@ -89,17 +89,17 @@ function Patch-GradleProperties {
     $content = [regex]::Replace(
       $content,
       "(?m)^org\.gradle\.jvmargs=.*$",
-      "org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8"
+      "org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true"
     )
   } else {
-    $content = $content.TrimEnd() + "`norg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8`n"
+    $content = $content.TrimEnd() + "`norg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true`n"
   }
 
   if ($content -notmatch "(?m)^android\.overridePathCheck=true$") {
     $content = $content.TrimEnd() + "`n`n# Allow non-ASCII Windows user path`nandroid.overridePathCheck=true`n"
   }
 
-  Set-Content -Path $propsPath -Value $content -Encoding UTF8 -NoNewline
+  [System.IO.File]::WriteAllText($propsPath, $content, (New-Object System.Text.UTF8Encoding($false)))
   Write-Host "    gradle.properties guncellendi." -ForegroundColor DarkGray
 }
 
@@ -117,6 +117,9 @@ function Patch-RootBuildGradle {
   $cxxSnippet = @'
 
 subprojects { sub ->
+  if (sub.name == "app") {
+    sub.layout.buildDirectory.set(file("C:/Android/cxx/build/app"))
+  }
   def cxxMap = [
     "react-native-worklets": "worklets-pkg",
     "react-native-reanimated": "reanimated-pkg",
@@ -145,14 +148,26 @@ subprojects { sub ->
 }
 '@
 
-  Set-Content -Path $gradlePath -Value ($content.TrimEnd() + "`n" + $cxxSnippet) -Encoding UTF8
+  [System.IO.File]::WriteAllText($gradlePath, ($content.TrimEnd() + "`n" + $cxxSnippet), (New-Object System.Text.UTF8Encoding($false)))
   Write-Host "    build.gradle C:/Android/cxx yonlendirmesi eklendi." -ForegroundColor DarkGray
 }
 
-Push-Location $mobileDir
+$asciiRepo = "C:\Android\sd"
+if (-not (Test-Path $asciiRepo)) {
+  cmd /c "mklink /J `"$asciiRepo`" `"$repoRoot`"" | Out-Null
+}
+$asciiGesture = "C:\Android\g"
+if (-not (Test-Path $asciiGesture)) {
+  $ghTarget = Join-Path $mobileDir "node_modules\react-native-gesture-handler"
+  if (Test-Path $ghTarget) { cmd /c "mklink /J `"$asciiGesture`" `"$ghTarget`"" | Out-Null }
+}
+$asciiMobileDir = Join-Path $asciiRepo "apps\mobile"
+$asciiAndroidDir = Join-Path $asciiMobileDir "android"
+
+Push-Location $asciiMobileDir
 try {
   if ($Prebuild) {
-    Write-Host "==> Expo prebuild calistiriliyor..." -ForegroundColor Cyan
+    Write-Host "==> Expo prebuild calistiriliyor (ASCII yol: $asciiMobileDir)..." -ForegroundColor Cyan
     npx expo prebuild --platform android --no-install
     if ($LASTEXITCODE -ne 0) {
       throw "expo prebuild basarisiz (exit $LASTEXITCODE)"
@@ -160,17 +175,36 @@ try {
     Ensure-CxxJunctions
     Patch-GradleProperties
     Patch-RootBuildGradle
+    $appGradle = Join-Path $asciiAndroidDir "app\build.gradle"
+    $appText = [System.IO.File]::ReadAllText($appGradle)
+    if ($appText -notmatch 'generateAutolinkingNewArchitectureFiles') {
+      $appText = $appText.Replace('android {', "android {`n    externalNativeBuild { cmake { buildStagingDirectory = file(`"C:/Android/c`") } }")
+      $appText += @'
+
+tasks.matching { it.name == "generateAutolinkingNewArchitectureFiles" }.configureEach {
+  doLast {
+    def f = layout.buildDirectory.file("generated/autolinking/src/main/jni/Android-autolinking.cmake").get().asFile
+    if (f.exists()) {
+      f.text = f.text
+        .replaceAll(/C:\/Users\/[^\/]+\/Documents\/GitHub\/spor-defteri/, "C:/Android/sd")
+        .replace("C:/Android/sd/apps/mobile/node_modules/react-native-gesture-handler", "C:/Android/g")
+    }
+  }
+}
+'@
+      [System.IO.File]::WriteAllText($appGradle, $appText, (New-Object System.Text.UTF8Encoding($false)))
+    }
   } else {
     Ensure-CxxJunctions
   }
 
-  $gradlew = Join-Path $androidDir "gradlew.bat"
+  $gradlew = Join-Path $asciiAndroidDir "gradlew.bat"
   if (-not (Test-Path $gradlew)) {
     throw "gradlew.bat bulunamadi. Once -Prebuild ile calistirin."
   }
 
-  Write-Host "==> Gradle assembleDebug ($Arch) baslatiliyor..." -ForegroundColor Cyan
-  Push-Location $androidDir
+  Write-Host "==> Gradle assembleDebug ($Arch) baslatiliyor (ASCII yol: $asciiAndroidDir)..." -ForegroundColor Cyan
+  Push-Location $asciiAndroidDir
   try {
     & $gradlew assembleDebug "-PreactNativeArchitectures=$Arch"
     if ($LASTEXITCODE -ne 0) {

@@ -1,24 +1,47 @@
+import React from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AppStoreProvider, useAppStore } from "../src/store/AppStoreContext";
+
+function RootNavigator() {
+  const { palette } = useAppStore();
+
+  return (
+    <>
+      <StatusBar style={palette.isDark ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: palette.card },
+          headerTintColor: palette.text,
+          headerTitleStyle: { fontWeight: "700" },
+          contentStyle: { backgroundColor: palette.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="live"
+          options={{
+            presentation: "fullScreenModal",
+            headerShown: false,
+            gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen
+          name="f0-smoke"
+          options={{ title: "F0 Kanıt & Drive" }}
+        />
+      </Stack>
+    </>
+  );
+}
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
-          headerTitleStyle: { fontWeight: "700" },
-          contentStyle: { backgroundColor: "#020617" },
-        }}
-      >
-        <Stack.Screen
-          name="index"
-          options={{ title: "Spor Defteri — F0 Kanıt Ekranı" }}
-        />
-      </Stack>
+      <AppStoreProvider>
+        <RootNavigator />
+      </AppStoreProvider>
     </SafeAreaProvider>
   );
 }

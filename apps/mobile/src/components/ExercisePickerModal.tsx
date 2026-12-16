@@ -1,0 +1,491 @@
+import React, { useMemo, useState } from "react";
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { searchFold } from "@spor-defteri/core/i18n";
+import { LIB, groupLabel } from "@spor-defteri/core/library";
+import { matchesExercise } from "@spor-defteri/core/names";
+import { useAppStore } from "../store/AppStoreContext";
+
+export interface ExercisePickerModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onSelect: (exerciseName: string) => void;
+  selected?: string;
+}
+
+interface ExerciseOption {
+  name: string;
+  group: string;
+  isCustom: boolean;
+  isFav: boolean;
+}
+
+const ALL_GROUP = "__ALL__";
+
+export function ExercisePickerModal({
+  visible,
+  onClose,
+  onSelect,
+  selected,
+}: ExercisePickerModalProps) {
+  const { state, palette, lang, updateState } = useAppStore();
+  const insets = useSafeAreaInsets();
+  const isTr = lang === "tr";
+
+  const [query, setQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState<string>(ALL_GROUP);
+  const [onlyFavs, setOnlyFavs] = useState(false);
+  const [addingCustom, setAddingCustom] = useState(false);
+  const [customName, setCustomName] = useState("");
+
+  const favSet = useMemo(() => {
+    const raw = Array.isArray(state.favs) ? state.favs : [];
+    return new Set<string>(raw.filter((x): x is string => typeof x === "string"));
+  }, [state.favs]);
+
+  const groups = useMemo(() => {
+    const base = Object.keys(LIB);
+    const hasOther = state.custom.some(
+      c => typeof c.group === "string" && !base.includes(c.group),
+    );
+    return hasOther ? [...base, "Diğer"] : base;
+  }, [state.custom]);
+
+  const allExercises = useMemo<ExerciseOption[]>(() => {
+    const list: ExerciseOption[] = [];
+    const seen = new Set<string>();
+
+    for (const [group, names] of Object.entries(LIB)) {
+      for (const name of names) {
+        if (seen.has(name)) continue;
+        seen.add(name);
+        list.push({ name, group, isCustom: false, isFav: favSet.has(name) });
+      }
+    }
+
+    for (const c of state.custom) {
+      const name = typeof c.name === "string" ? c.name.trim() : "";
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      const group = typeof c.group === "string" && c.group ? c.group : "Diğer";
+      list.push({ name, group, isCustom: true, isFav: favSet.has(name) });
+    }
+
+    return list;
+  }, [state.custom, favSet]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim();
+    const qFold = q ? searchFold(q) : "";
+    return allExercises
+      .filter(item => {
+        if (onlyFavs && !item.isFav) return false;
+        if (groupFilter !== ALL_GROUP && item.group !== groupFilter) return false;
+        if (!qFold) return true;
+        if (searchFold(item.name).includes(qFold)) return true;
+        if (searchFold(groupLabel(item.group)).includes(qFold)) return true;
+        return matchesExercise(item.name, q);
+      })
+      .sort((a, b) => {
+        if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
+        return a.name.localeCompare(b.name, lang);
+      });
+  }, [allExercises, onlyFavs, groupFilter, query, lang]);
+
+  const toggleFav = (name: string) => {
+    updateState(draft => {
+      const list = Array.isArray(draft.favs) ? [...draft.favs] : [];
+      const idx = list.indexOf(name);
+      if (idx >= 0) list.splice(idx, 1);
+      else list.push(name);
+      draft.favs = list;
+    });
+  };
+
+  const handleAddCustom = () => {
+    const trimmed = customName.trim();
+    if (!trimmed) return;
+    const targetGroup = groupFilter !== ALL_GROUP ? groupFilter : "Diğer";
+    updateState(draft => {
+      const exists =
+        Object.values(LIB).some(arr => arr.includes(trimmed)) ||
+        draft.custom.some(c => c.name === trimmed);
+      if (!exists) {
+        draft.custom.push({ name: trimmed, group: targetGroup });
+      }
+    });
+    setCustomName("");
+    setAddingCustom(false);
+    setQuery("");
+    onSelect(trimmed);
+    onClose();
+  };
+
+  const handlePick = (name: string) => {
+    setQuery("");
+    onSelect(name);
+    onClose();
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor: palette.bg,
+            paddingTop: Math.max(insets.top, 12),
+            paddingBottom: insets.bottom,
+          },
+        ]}
+      >
+        {/* Header */}
+        <View style={[styles.header, { borderBottomColor: palette.border }]}>
+          <Text style={[styles.title, { color: palette.text }]}>
+            {isTr ? "Hareket Seç" : "Select Exercise"}
+          </Text>
+          <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
+            <Ionicons name="close" size={24} color={palette.text} />
+          </Pressable>
+        </View>
+
+        {/* Search Input */}
+        <View style={styles.searchWrap}>
+          <View
+            style={[
+              styles.searchBox,
+              { backgroundColor: palette.card, borderColor: palette.border },
+            ]}
+          >
+            <Ionicons name="search" size={18} color={palette.textMuted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={isTr ? "Hareket veya kas grubu ara..." : "Search exercise or muscle..."}
+              placeholderTextColor={palette.textMuted}
+              style={[styles.searchInput, { color: palette.text }]}
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+            />
+            {query.length > 0 && (
+              <Pressable onPress={() => setQuery("")} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={palette.textMuted} />
+              </Pressable>
+            )}
+          </View>
+        </View>
+
+        {/* Filter Chips */}
+        <View style={styles.chipsWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipsContent}
+          >
+            <Pressable
+              onPress={() => setOnlyFavs(v => !v)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: onlyFavs ? palette.warning : palette.chipBg,
+                  borderColor: onlyFavs ? palette.warning : palette.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={onlyFavs ? "star" : "star-outline"}
+                size={14}
+                color={onlyFavs ? "#FFFFFF" : palette.warning}
+              />
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: onlyFavs ? "#FFFFFF" : palette.text },
+                ]}
+              >
+                {isTr ? "Favoriler" : "Favorites"}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setGroupFilter(ALL_GROUP)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor:
+                    groupFilter === ALL_GROUP ? palette.primary : palette.chipBg,
+                  borderColor:
+                    groupFilter === ALL_GROUP ? palette.primary : palette.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color:
+                      groupFilter === ALL_GROUP ? palette.primaryText : palette.text,
+                  },
+                ]}
+              >
+                {isTr ? "Tümü" : "All"}
+              </Text>
+            </Pressable>
+
+            {groups.map(g => {
+              const active = groupFilter === g;
+              return (
+                <Pressable
+                  key={g}
+                  onPress={() => setGroupFilter(active ? ALL_GROUP : g)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? palette.primary : palette.chipBg,
+                      borderColor: active ? palette.primary : palette.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? palette.primaryText : palette.text },
+                    ]}
+                  >
+                    {groupLabel(g)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* + Yeni Özel Hareket */}
+        <View style={styles.customWrap}>
+          {!addingCustom ? (
+            <Pressable
+              onPress={() => {
+                setAddingCustom(true);
+                if (query.trim()) setCustomName(query.trim());
+              }}
+              style={[
+                styles.addCustomBtn,
+                { backgroundColor: palette.cardAlt, borderColor: palette.border },
+              ]}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={palette.primary} />
+              <Text style={[styles.addCustomText, { color: palette.primary }]}>
+                {isTr ? "+ Yeni Özel Hareket" : "+ New Custom Exercise"}
+              </Text>
+            </Pressable>
+          ) : (
+            <View
+              style={[
+                styles.customForm,
+                { backgroundColor: palette.card, borderColor: palette.border },
+              ]}
+            >
+              <TextInput
+                value={customName}
+                onChangeText={setCustomName}
+                placeholder={isTr ? "Özel hareket adı..." : "Custom exercise name..."}
+                placeholderTextColor={palette.textMuted}
+                style={[
+                  styles.customInput,
+                  { color: palette.text, borderColor: palette.border },
+                ]}
+                autoFocus
+                onSubmitEditing={handleAddCustom}
+              />
+              <Pressable
+                onPress={handleAddCustom}
+                style={[styles.customSaveBtn, { backgroundColor: palette.primary }]}
+              >
+                <Text style={[styles.customSaveText, { color: palette.primaryText }]}>
+                  {isTr ? "Ekle" : "Add"}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setAddingCustom(false);
+                  setCustomName("");
+                }}
+                style={[styles.customCancelBtn, { backgroundColor: palette.chipBg }]}
+              >
+                <Ionicons name="close" size={18} color={palette.textMuted} />
+              </Pressable>
+            </View>
+          )}
+        </View>
+
+        {/* Exercise List */}
+        <FlatList
+          data={filtered}
+          keyExtractor={item => item.name}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <Text style={[styles.emptyText, { color: palette.textMuted }]}>
+                {isTr ? "Eşleşen hareket bulunamadı." : "No matching exercises found."}
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const isSelected = selected === item.name;
+            return (
+              <Pressable
+                onPress={() => handlePick(item.name)}
+                style={[
+                  styles.row,
+                  {
+                    backgroundColor: isSelected ? palette.cardAlt : palette.card,
+                    borderColor: isSelected ? palette.primary : palette.border,
+                  },
+                ]}
+              >
+                <View style={styles.rowMain}>
+                  <Text
+                    style={[
+                      styles.rowName,
+                      { color: isSelected ? palette.primary : palette.text },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.rowSub, { color: palette.textMuted }]}>
+                    {groupLabel(item.group)}
+                    {item.isCustom ? (isTr ? " · Özel" : " · Custom") : ""}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => toggleFav(item.name)}
+                  hitSlop={10}
+                  style={styles.favBtn}
+                >
+                  <Ionicons
+                    name={item.isFav ? "star" : "star-outline"}
+                    size={20}
+                    color={item.isFav ? palette.warning : palette.textMuted}
+                  />
+                </Pressable>
+              </Pressable>
+            );
+          }}
+        />
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  title: { fontSize: 18, fontWeight: "700" },
+  closeBtn: { padding: 4 },
+  searchWrap: { paddingHorizontal: 16, paddingTop: 12 },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 44,
+  },
+  searchInput: { flex: 1, fontSize: 15 },
+  chipsWrap: { marginTop: 10 },
+  chipsContent: { paddingHorizontal: 16, gap: 8 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  chipText: { fontSize: 13, fontWeight: "600" },
+  customWrap: { paddingHorizontal: 16, marginTop: 10 },
+  addCustomBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  addCustomText: { fontSize: 14, fontWeight: "600" },
+  customForm: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  customInput: {
+    flex: 1,
+    height: 38,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    fontSize: 14,
+  },
+  customSaveBtn: {
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  customSaveText: { fontSize: 14, fontWeight: "700" },
+  customCancelBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  listContent: { padding: 16, gap: 8, paddingBottom: 32 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 10,
+  },
+  rowMain: { flex: 1, gap: 2 },
+  rowName: { fontSize: 15, fontWeight: "600" },
+  rowSub: { fontSize: 12 },
+  favBtn: { padding: 4 },
+  emptyWrap: { paddingVertical: 32, alignItems: "center" },
+  emptyText: { fontSize: 14 },
+});

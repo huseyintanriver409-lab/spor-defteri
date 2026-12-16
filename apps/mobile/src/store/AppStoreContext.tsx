@@ -120,12 +120,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const persistState = useCallback((next: State, resetSnapshot = false) => {
     stateRef.current = next;
     setAppState({ ...next });
-    if (resetSnapshot) {
-      snapshotRef.current = takeSnapshot(next);
-    }
     saveChainRef.current = saveChainRef.current
       .then(async () => {
-        const snap = await saveAppState(mmkvStore, next, snapshotRef.current);
+        const baseSnap = resetSnapshot ? takeSnapshot(next) : snapshotRef.current;
+        const snap = await saveAppState(mmkvStore, next, baseSnap);
         snapshotRef.current = snap;
       })
       .catch(() => {
@@ -143,12 +141,17 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         snapshotRef.current = snapshot;
         const stale = applyStaleCheck(state, Date.now());
         if (stale.resolved) {
+          const oldRest = getSavedRestTimer();
+          if (oldRest?.notifId) {
+            void cancelRestNotification(oldRest.notifId);
+          }
+          clearRestTimer();
           persistState(state);
         } else {
           setAppState({ ...state });
         }
 
-        const savedRest = getSavedRestTimer();
+        const savedRest = stale.resolved ? null : getSavedRestTimer();
         if (savedRest) {
           const left = Math.ceil((savedRest.endMs - Date.now()) / 1000);
           if (left > 0) {
