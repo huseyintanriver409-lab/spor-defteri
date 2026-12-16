@@ -178,10 +178,10 @@ function runCoreAndHermesSmoke(): CoreSmokeReport {
       return { pass: tz.length > 0, detail: tz || "(boş)" };
     }),
     safeCheck("i18n", `5. @spor-defteri/core i18n t() [${lang().toUpperCase()}]`, () => {
-      const title = t("app.title");
+      const label = t("app.cancel");
       return {
-        pass: typeof title === "string" && title.length > 0 && title !== "app.title",
-        detail: `t("app.title") = "${title}"`,
+        pass: typeof label === "string" && label.length > 0 && label !== "app.cancel",
+        detail: `t("app.cancel") = "${label}"`,
       };
     }),
     safeCheck("calendar", "6. @spor-defteri/core calendar.ts", () => {
