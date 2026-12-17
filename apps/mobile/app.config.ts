@@ -5,17 +5,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: isProd ? "Spor Defteri" : "Spor Defteri Dev",
-    slug: "spor-defteri",
+    name: isProd ? "RepTrack" : "RepTrack Dev",
+    slug: "reptrack",
     version: "0.3.0",
     orientation: "portrait",
-    scheme: "spordefteri",
+    scheme: "reptrack",
     userInterfaceStyle: "automatic",
     android: {
       package: isProd
-        ? "io.github.huseyintanriver409lab.spordefteri"
-        : "io.github.huseyintanriver409lab.spordefteri.dev",
-      versionCode: 4,
+        ? "io.github.huseyintanriver409lab.reptrack"
+        : "io.github.huseyintanriver409lab.reptrack.dev",
+      versionCode: 1,
       permissions: [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.SCHEDULE_EXACT_ALARM",
@@ -24,8 +24,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     ios: {
       bundleIdentifier: isProd
-        ? "io.github.huseyintanriver409lab.spordefteri"
-        : "io.github.huseyintanriver409lab.spordefteri.dev",
+        ? "io.github.huseyintanriver409lab.reptrack"
+        : "io.github.huseyintanriver409lab.reptrack.dev",
     },
     plugins: [
       "expo-router",

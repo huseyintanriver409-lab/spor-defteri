@@ -6,7 +6,9 @@ param(
   [ValidateSet("arm64-v8a", "x86_64")]
   [string]$Arch = "arm64-v8a",
 
-  [switch]$Prebuild
+  [switch]$Prebuild,
+
+  [switch]$Release
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,7 +23,17 @@ $env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot\"
 $env:GRADLE_USER_HOME = "C:\Android\gradle-home"
 $env:APP_VARIANT = $Variant
 
-Write-Host "==> Variant: $Variant | Arch: $Arch | Prebuild: $($Prebuild.IsPresent)" -ForegroundColor Cyan
+$dotEnvPath = Join-Path $mobileDir ".env"
+if (Test-Path $dotEnvPath) {
+  Get-Content $dotEnvPath | ForEach-Object {
+    if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+      [System.Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim(), "Process")
+    }
+  }
+}
+
+$gradleTask = if ($Release) { "assembleRelease" } else { "assembleDebug" }
+Write-Host "==> Variant: $Variant | Arch: $Arch | Task: $gradleTask | Prebuild: $($Prebuild.IsPresent)" -ForegroundColor Cyan
 
 function Ensure-Junction {
   param(
@@ -161,6 +173,21 @@ if (-not (Test-Path $asciiGesture)) {
   $ghTarget = Join-Path $mobileDir "node_modules\react-native-gesture-handler"
   if (Test-Path $ghTarget) { cmd /c "mklink /J `"$asciiGesture`" `"$ghTarget`"" | Out-Null }
 }
+$asciiReanim = "C:\Android\r"
+if (-not (Test-Path $asciiReanim)) {
+  $raTarget = Join-Path $mobileDir "node_modules\react-native-reanimated"
+  if (Test-Path $raTarget) { cmd /c "mklink /J `"$asciiReanim`" `"$raTarget`"" | Out-Null }
+}
+$asciiSafe = "C:\Android\s"
+if (-not (Test-Path $asciiSafe)) {
+  $saTarget = Join-Path $repoRoot "node_modules\react-native-safe-area-context"
+  if (Test-Path $saTarget) { cmd /c "mklink /J `"$asciiSafe`" `"$saTarget`"" | Out-Null }
+}
+$asciiScreens = "C:\Android\n"
+if (-not (Test-Path $asciiScreens)) {
+  $scTarget = Join-Path $repoRoot "node_modules\react-native-screens"
+  if (Test-Path $scTarget) { cmd /c "mklink /J `"$asciiScreens`" `"$scTarget`"" | Out-Null }
+}
 $asciiMobileDir = Join-Path $asciiRepo "apps\mobile"
 $asciiAndroidDir = Join-Path $asciiMobileDir "android"
 
@@ -183,11 +210,21 @@ try {
 
 tasks.matching { it.name == "generateAutolinkingNewArchitectureFiles" }.configureEach {
   doLast {
-    def f = layout.buildDirectory.file("generated/autolinking/src/main/jni/Android-autolinking.cmake").get().asFile
+    def dir = layout.buildDirectory.dir("generated/autolinking/src/main/jni").get().asFile
+    def f = new File(dir, "Android-autolinking.cmake")
     if (f.exists()) {
       f.text = f.text
         .replaceAll(/C:\/Users\/[^\/]+\/Documents\/GitHub\/spor-defteri/, "C:/Android/sd")
         .replace("C:/Android/sd/apps/mobile/node_modules/react-native-gesture-handler", "C:/Android/g")
+        .replace("C:/Android/sd/apps/mobile/node_modules/react-native-reanimated", "C:/Android/r")
+        .replace("C:/Android/sd/node_modules/react-native-safe-area-context", "C:/Android/s")
+        .replace("C:/Android/sd/node_modules/react-native-screens", "C:/Android/n")
+    }
+    def srcRoot = layout.buildDirectory.dir("generated/autolinking").get().asFile
+    def mirrorRoot = new File(projectDir, "build/generated/autolinking")
+    copy {
+      from srcRoot
+      into mirrorRoot
     }
   }
 }
@@ -203,24 +240,38 @@ tasks.matching { it.name == "generateAutolinkingNewArchitectureFiles" }.configur
     throw "gradlew.bat bulunamadi. Once -Prebuild ile calistirin."
   }
 
-  Write-Host "==> Gradle assembleDebug ($Arch) baslatiliyor (ASCII yol: $asciiAndroidDir)..." -ForegroundColor Cyan
+  Write-Host "==> Gradle $gradleTask ($Arch) baslatiliyor (ASCII yol: $asciiAndroidDir)..." -ForegroundColor Cyan
   Push-Location $asciiAndroidDir
   try {
-    & $gradlew assembleDebug "-PreactNativeArchitectures=$Arch"
+    & $gradlew $gradleTask "-PreactNativeArchitectures=$Arch"
     if ($LASTEXITCODE -ne 0) {
-      throw "gradlew assembleDebug basarisiz (exit $LASTEXITCODE)"
+      throw "gradlew $gradleTask basarisiz (exit $LASTEXITCODE)"
     }
   } finally {
     Pop-Location
   }
 
-  $apkPath = Join-Path $androidDir "app\build\outputs\apk\debug\app-debug.apk"
-  if (Test-Path $apkPath) {
+  $subFolder = if ($Release) { "release" } else { "debug" }
+  $apkName = if ($Release) { "app-release.apk" } else { "app-debug.apk" }
+  $candidates = @(
+    (Join-Path "C:\Android\cxx\build\app\outputs\apk\$subFolder" $apkName),
+    (Join-Path $androidDir "app\build\outputs\apk\$subFolder\$apkName")
+  )
+  $apkPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if ($apkPath) {
     $apk = Get-Item $apkPath
     $sizeMb = [math]::Round($apk.Length / 1MB, 2)
     Write-Host "==> APK hazir: $($apk.FullName) ($sizeMb MB)" -ForegroundColor Green
+    $exportDir = "C:\Android\apk"
+    if (Test-Path $exportDir) {
+      $label = if ($Variant -eq "prod") { "RepTrack" } else { "RepTrack-Dev" }
+      $modeLabel = if ($Release) { "standalone" } else { "debug" }
+      $dest = Join-Path $exportDir "$label-$modeLabel-$Arch.apk"
+      Copy-Item -Path $apk.FullName -Destination $dest -Force
+      Write-Host "==> Kopyalandi: $dest" -ForegroundColor Green
+    }
   } else {
-    Write-Warning "APK beklenen konumda bulunamadi: $apkPath"
+    Write-Warning "APK beklenen konumlarda bulunamadi: $($candidates -join ', ')"
   }
 } finally {
   Pop-Location

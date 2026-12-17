@@ -208,7 +208,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     void cancelRestNotification(prevId).then(async () => {
       const notifId = await scheduleRestDoneNotification(
         sec,
-        t("live.rest_done_title") !== "live.rest_done_title" ? t("live.rest_done_title") : "Spor Defteri",
+        t("live.rest_done_title") !== "live.rest_done_title" ? t("live.rest_done_title") : "RepTrack",
         t("live.rest_done_body") !== "live.rest_done_body" ? t("live.rest_done_body") : "Dinlenme bitti!",
       );
       if (restEndMsRef.current === endMs) {
@@ -243,7 +243,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       void cancelRestNotification(prevId).then(async () => {
         const notifId = await scheduleRestDoneNotification(
           remaining,
-          t("live.rest_done_title") !== "live.rest_done_title" ? t("live.rest_done_title") : "Spor Defteri",
+          t("live.rest_done_title") !== "live.rest_done_title" ? t("live.rest_done_title") : "RepTrack",
           t("live.rest_done_body") !== "live.rest_done_body" ? t("live.rest_done_body") : "Dinlenme bitti!",
         );
         if (restEndMsRef.current === nextEnd) {

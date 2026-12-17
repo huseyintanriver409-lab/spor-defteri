@@ -186,7 +186,7 @@ describe("mobile F1 actions", () => {
     startLiveSession(local, null, t0 + 1000);
 
     const payload = buildBackupPayload(local, t0 + 5000);
-    expect(payload.filename).toBe("spor-defteri-yedek-2026-05-16.json");
+    expect(payload.filename).toBe("reptrack-yedek-2026-05-16.json");
     expect(local.lastBackup).toBe(t0 + 5000);
     expect("draft" in payload.data).toBe(false);
     expect("live" in payload.data).toBe(false);
