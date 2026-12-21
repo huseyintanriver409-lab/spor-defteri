@@ -95,6 +95,29 @@ export interface AppStoreValue {
   updateState: (mutator: (draft: State) => void) => void;
 }
 
+function cloneForReact(next: State): State {
+  const liveRaw = next.live as (LiveSession & Record<string, unknown>) | null;
+  return {
+    ...next,
+    entries: Array.isArray(next.entries)
+      ? next.entries.map(e => ({
+          ...e,
+          sets: Array.isArray(e.sets) ? [...e.sets] : [],
+        }))
+      : [],
+    sessions: Array.isArray(next.sessions) ? [...next.sessions] : [],
+    programs: Array.isArray(next.programs) ? [...next.programs] : [],
+    custom: Array.isArray(next.custom) ? [...next.custom] : [],
+    favs: Array.isArray(next.favs) ? [...next.favs] : [],
+    live: liveRaw
+      ? {
+          ...liveRaw,
+          items: Array.isArray(liveRaw.items) ? [...liveRaw.items] : [],
+        }
+      : null,
+  };
+}
+
 const AppStoreContext = createContext<AppStoreValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
@@ -119,7 +142,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const persistState = useCallback((next: State, resetSnapshot = false) => {
     stateRef.current = next;
-    setAppState({ ...next });
+    setAppState(cloneForReact(next));
     saveChainRef.current = saveChainRef.current
       .then(async () => {
         const baseSnap = resetSnapshot ? takeSnapshot(next) : snapshotRef.current;
@@ -148,7 +171,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           clearRestTimer();
           persistState(state);
         } else {
-          setAppState({ ...state });
+          setAppState(cloneForReact(state));
         }
 
         const savedRest = stale.resolved ? null : getSavedRestTimer();

@@ -219,14 +219,15 @@ export default function LogScreen() {
   };
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: palette.bg }]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: state.live ? 92 : 28 },
-      ]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <View style={[styles.container, { backgroundColor: palette.bg }]}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: state.live ? 92 : 28 },
+        ]}
+        keyboardShouldPersistTaps="always"
+      >
       {/* 1. Canlı Antrenman Kartı */}
       <View
         style={[
@@ -688,6 +689,7 @@ export default function LogScreen() {
           </View>
         )}
       </View>
+      </ScrollView>
 
       <ExercisePickerModal
         visible={pickerVisible}
@@ -695,7 +697,7 @@ export default function LogScreen() {
         onSelect={handleSelectExercise}
         selected={selectedEx}
       />
-    </ScrollView>
+    </View>
   );
 }
 

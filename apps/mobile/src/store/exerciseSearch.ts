@@ -9,6 +9,26 @@ export interface ExerciseOption {
   group: string;
   isCustom: boolean;
   isFav: boolean;
+  foldedName?: string;
+  searchHaystack?: string;
+}
+
+export function prepareExerciseOptions(
+  items: readonly ExerciseOption[],
+  lang: Lang,
+): ExerciseOption[] {
+  return [...items]
+    .map(item => ({
+      ...item,
+      foldedName: searchFold(item.name),
+      searchHaystack: searchFold(
+        `${item.name} ${exerciseSearchText(item.name)} ${item.group} ${groupLabel(item.group)}`,
+      ),
+    }))
+    .sort((a, b) => {
+      if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
+      return a.name.localeCompare(b.name, lang);
+    });
 }
 
 export interface ExerciseSearchParams {
@@ -31,7 +51,7 @@ function matchesActiveFilters(
 }
 
 /**
- * Hareket listesini filtreler ve sıralar.
+ * Hareket listesini filtreler ve sıralar (ön-hesaplanmış searchHaystack/foldedName varsa <1ms).
  * - Boş sorguda aktif `onlyFavs` ve `groupFilter` kısıtlarını aynen uygular.
  * - Arama metni varken çok kelimeli (token bazlı) aramayı tüm hareketlerde çalıştırır
  *   (ad, alias `exerciseSearchText`, ham grup adı ve yerelleştirilmiş `groupLabel` üzerinde);
@@ -47,35 +67,39 @@ export function filterExercises(
   const tokens = foldedQuery ? foldedQuery.split(/\s+/).filter(Boolean) : [];
 
   if (tokens.length === 0) {
-    return allExercises
-      .filter(item => {
-        if (onlyFavs && !item.isFav) return false;
-        if (groupFilter !== ALL_GROUP && item.group !== groupFilter) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
-        return a.name.localeCompare(b.name, lang);
-      });
-  }
-
-  return allExercises
-    .filter(item => {
-      const haystack = searchFold(
-        `${item.name} ${exerciseSearchText(item.name)} ${item.group} ${groupLabel(item.group)}`,
-      );
-      return tokens.every(tok => haystack.includes(tok));
-    })
-    .sort((a, b) => {
-      const aActive = matchesActiveFilters(a, groupFilter, onlyFavs);
-      const bActive = matchesActiveFilters(b, groupFilter, onlyFavs);
-      if (aActive !== bActive) return aActive ? -1 : 1;
-
-      const aStarts = searchFold(a.name).startsWith(foldedQuery);
-      const bStarts = searchFold(b.name).startsWith(foldedQuery);
-      if (aStarts !== bStarts) return aStarts ? -1 : 1;
-
+    const base = allExercises.filter(item => {
+      if (onlyFavs && !item.isFav) return false;
+      if (groupFilter !== ALL_GROUP && item.group !== groupFilter) return false;
+      return true;
+    });
+    if (base.length > 0 && base[0].foldedName !== undefined) return base;
+    return base.sort((a, b) => {
       if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
       return a.name.localeCompare(b.name, lang);
     });
+  }
+
+  const matched = allExercises.filter(item => {
+    const haystack =
+      item.searchHaystack ??
+      searchFold(
+        `${item.name} ${exerciseSearchText(item.name)} ${item.group} ${groupLabel(item.group)}`,
+      );
+    return tokens.every(tok => haystack.includes(tok));
+  });
+
+  return matched.sort((a, b) => {
+    const aActive = matchesActiveFilters(a, groupFilter, onlyFavs);
+    const bActive = matchesActiveFilters(b, groupFilter, onlyFavs);
+    if (aActive !== bActive) return aActive ? -1 : 1;
+
+    const aFold = a.foldedName ?? searchFold(a.name);
+    const bFold = b.foldedName ?? searchFold(b.name);
+    const aStarts = aFold.startsWith(foldedQuery);
+    const bStarts = bFold.startsWith(foldedQuery);
+    if (aStarts !== bStarts) return aStarts ? -1 : 1;
+
+    if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
+    return aFold < bFold ? -1 : aFold > bFold ? 1 : 0;
+  });
 }

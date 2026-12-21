@@ -22,7 +22,6 @@ export async function ensureRestNotificationChannel(): Promise<void> {
       name: "Dinlenme Sayacı",
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 150, 250],
-      sound: "default",
       enableVibrate: true,
     });
     channelReady = true;
@@ -66,7 +65,7 @@ export async function scheduleRestDoneNotification(
       content: {
         title,
         body,
-        sound: "default",
+        sound: true,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,

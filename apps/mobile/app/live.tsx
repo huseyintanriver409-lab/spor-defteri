@@ -546,7 +546,7 @@ export default function LiveWorkoutScreen() {
       <ScrollView
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
       >
         {/* Hedefler Tamamlandı Banner */}
         {allDone && (
@@ -1218,6 +1218,7 @@ export default function LiveWorkoutScreen() {
         onClose={() => setPickerVisible(false)}
         onSelect={handleAddExercise}
         selected={activeEx}
+        topInset
       />
     </View>
   );

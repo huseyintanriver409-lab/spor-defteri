@@ -257,7 +257,7 @@ tasks.matching { it.name == "generateAutolinkingNewArchitectureFiles" }.configur
     (Join-Path "C:\Android\cxx\build\app\outputs\apk\$subFolder" $apkName),
     (Join-Path $androidDir "app\build\outputs\apk\$subFolder\$apkName")
   )
-  $apkPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+  $apkPath = $candidates | Where-Object { Test-Path $_ } | Get-Item | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
   if ($apkPath) {
     $apk = Get-Item $apkPath
     $sizeMb = [math]::Round($apk.Length / 1MB, 2)

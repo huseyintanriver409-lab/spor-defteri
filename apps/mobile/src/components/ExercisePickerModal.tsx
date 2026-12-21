@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  BackHandler,
   FlatList,
-  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,7 @@ import { useAppStore } from "../store/AppStoreContext";
 import {
   ALL_GROUP,
   filterExercises,
+  prepareExerciseOptions,
   type ExerciseOption,
 } from "../store/exerciseSearch";
 
@@ -24,6 +26,7 @@ export interface ExercisePickerModalProps {
   onClose: () => void;
   onSelect: (exerciseName: string) => void;
   selected?: string;
+  topInset?: boolean;
 }
 
 export function ExercisePickerModal({
@@ -31,6 +34,7 @@ export function ExercisePickerModal({
   onClose,
   onSelect,
   selected,
+  topInset = false,
 }: ExercisePickerModalProps) {
   const { state, palette, lang, updateState } = useAppStore();
   const insets = useSafeAreaInsets();
@@ -83,8 +87,8 @@ export function ExercisePickerModal({
       list.push({ name, group, isCustom: true, isFav: favSet.has(name) });
     }
 
-    return list;
-  }, [state.custom, favSet]);
+    return prepareExerciseOptions(list, lang);
+  }, [state.custom, favSet, lang]);
 
   const filtered = useMemo(
     () => filterExercises(allExercises, { query, groupFilter, onlyFavs, lang }),
@@ -127,23 +131,28 @@ export function ExercisePickerModal({
     onClose();
   };
 
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, onClose]);
+
+  if (!visible) return null;
+
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+    <View
+      style={[
+        styles.overlay,
+        {
+          backgroundColor: palette.bg,
+          paddingTop: topInset ? insets.top : 8,
+          paddingBottom: insets.bottom,
+        },
+      ]}
     >
-      <View
-        style={[
-          styles.container,
-          {
-            backgroundColor: palette.bg,
-            paddingTop: Math.max(insets.top, 12),
-            paddingBottom: insets.bottom,
-          },
-        ]}
-      >
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: palette.border }]}>
           <Text style={[styles.title, { color: palette.text }]}>
@@ -166,11 +175,19 @@ export function ExercisePickerModal({
             <TextInput
               value={query}
               onChangeText={setQuery}
+              onSubmitEditing={e => {
+                const txt = e.nativeEvent?.text;
+                if (typeof txt === "string") setQuery(txt);
+              }}
               editable={true}
               placeholder={isTr ? "Hareket veya kas grubu ara..." : "Search exercise or muscle..."}
               placeholderTextColor={palette.textMuted}
               style={[styles.searchInput, { color: palette.text }]}
+              keyboardType={Platform.OS === "android" ? "visible-password" : "default"}
               autoCorrect={false}
+              spellCheck={false}
+              autoComplete="off"
+              importantForAutofill="no"
               autoCapitalize="none"
               returnKeyType="search"
               underlineColorAndroid="transparent"
@@ -392,12 +409,20 @@ export function ExercisePickerModal({
             );
           }}
         />
-      </View>
-    </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1000,
+    elevation: 24,
+  },
   container: { flex: 1 },
   header: {
     flexDirection: "row",
