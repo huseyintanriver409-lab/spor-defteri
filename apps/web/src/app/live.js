@@ -143,7 +143,7 @@ export function renderFocus(){
     <div class="steppers${tm && isYoga(it.ex) ? " one" : ""}">${tm ? (isYoga(it.ex) ? `<div class="hidden">${stepperHTML("w", d.w, t("live.u_extra_kg"), t("live.l_extra_weight"))}</div>` : stepperHTML("w", d.w, t("live.u_extra_kg"), t("live.l_extra_weight"))) + stepperHTML("r", d.r, t("live.u_seconds"), t("live.l_time"))
       : stepperHTML("w", d.w, c ? t("live.u_min") : t("live.u_kg"), c ? t("live.l_time") : t("live.l_weight")) + stepperHTML("r", d.r, c ? t("live.u_km") : t("live.u_reps"), c ? t("live.l_distance") : t("live.l_reps"))}</div>
     ${bar ? `<div id="fPlates">${platesHTML(d.w, bar)}</div>` : ""}
-    ${warmPlan.length ? `<div class="f-warm"><div class="f-setlabel" style="margin:0"><span>${t("live.warmup")}</span></div><div class="chips">${warmPlan.map((x, j) => `<button class="chip${j < warmDone ? " done" : ""}" data-wi="${j}" aria-pressed="${j < warmDone}">${fmt(x.w)} × ${x.r}</button>`).join("")}</div></div>` : ""}
+    ${warmPlan.length ? `<div class="f-warm"><div class="f-setlabel" style="margin:0"><span>${t("live.warmup")}</span></div><div class="chips">${warmPlan.map((x, j) => `<button class="chip${j < warmDone ? " done" : ""}" data-wi="${j}" aria-pressed="${j < warmDone}">${fmt(x.w)} × ${x.r}</button>`).join("")}${d.work ? `<button type="button" class="chip on" id="fWarmSkip">${t("live.skip_warmup")}</button>` : ""}</div></div>` : ""}
     ${tm ? `<div class="f-manual"><button class="ghost" id="fManual">${ic("check")}${t("live.save_no_timer")}</button></div>` : ""}
     ${c || tm ? "" : `<div class="f-chips" id="fRirChips"><span>${t("live.rir")}</span>${["",0,1,2,3,4].map(v => `<button type="button" data-v="${v}" aria-pressed="${String(fRir ?? "") === String(v)}" class="${String(fRir ?? "") === String(v) ? "on" : ""}">${v === "" ? "–" : v === 4 ? "4+" : v}</button>`).join("")}</div>
     <div class="f-chips" id="fTypeChips"><span>${t("live.type")}</span>${[["", t("live.type_normal")], ["w", t("live.warmup")], ["d", t("live.type_drop")], ["f", t("live.type_failure")]].map(([ty, l]) => `<button type="button" data-t="${ty}" aria-pressed="${fType === ty}" class="${fType === ty ? "on" : ""}">${l}</button>`).join("")}</div>`}
@@ -177,7 +177,18 @@ export function renderFocus(){
     });
   });
   $("#fBody").querySelectorAll("#fRirChips button").forEach(b => b.onclick = () => { fRir = b.dataset.v === "" ? null : +b.dataset.v; $("#fRirChips").querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); buzz(5); });
-  $("#fBody").querySelectorAll("#fTypeChips button").forEach(b => b.onclick = () => { fType = b.dataset.t; $("#fTypeChips").querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); buzz(5); });
+  $("#fBody").querySelectorAll("#fTypeChips button").forEach(b => b.onclick = () => {
+    fType = b.dataset.t;
+    if (fType !== "w" && d.work) {
+      d.w = d.work.w; d.r = d.work.r; delete d.work; buzz(5); renderFocus(); return;
+    }
+    $("#fTypeChips").querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+    buzz(5);
+  });
+  if ($("#fWarmSkip")) $("#fWarmSkip").onclick = () => {
+    if (!d.work) return;
+    d.w = d.work.w; d.r = d.work.r; delete d.work; fType = ""; buzz(8); renderFocus();
+  };
   $("#fBody").querySelectorAll(".f-done [data-i]").forEach(b => b.onclick = () => removeDoneSet(+b.dataset.i));
   bindWarm();
   // ısınma çipleri çalışma kilosu değiştikçe yeniden hesaplanır (bir ısınma seti yüklendiyse sabit kalır)

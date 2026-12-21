@@ -94,10 +94,23 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 export const fmtNum = (n: number, opts?: Intl.NumberFormatOptions): string => new Intl.NumberFormat(locale(), opts).format(n);
 export const fmtDate = (d: Date | number, opts?: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(locale(), opts).format(d);
 
+const FOLD_MAP: Record<string, string> = {
+  ç: "c", Ç: "c",
+  ğ: "g", Ğ: "g",
+  ı: "i", İ: "i",
+  ö: "o", Ö: "o",
+  ş: "s", Ş: "s",
+  ü: "u", Ü: "u",
+};
+
 // Arama için: dile duyarlı küçültme (görünen metin için de kullanılabilir)
 export const lower = (s: string): string => s.toLocaleLowerCase(lang());
-// Arama karşılaştırması: küçült, ı -> i, aksanları sadeleştir (Incline = incline = İncline, şınav = sinav)
-export const searchFold = (s: string): string =>
-  lower(s).replace(/ı/g, "i").normalize("NFD").replace(/[̀-ͯ]/g, "");
+// Arama karşılaştırması: küçült, Türkçe/aksanlı karakterleri güvenli şekilde katla (Incline = incline = İncline, şınav = sinav)
+export function searchFold(s: string): string {
+  const mapped = String(s || "").replace(/[çÇğĞıİöÖşŞüÜ]/g, ch => FOLD_MAP[ch] ?? ch);
+  const lowered = lower(mapped).replace(/ı/g, "i");
+  const nfd = typeof lowered.normalize === "function" ? lowered.normalize("NFD") : lowered;
+  return nfd.replace(/[\u0300-\u036f]/g, "");
+}
 
 export const tCount = (key: string, n: number): string => t(n === 1 ? key + "_one" : key, { n });

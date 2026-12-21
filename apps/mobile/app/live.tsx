@@ -14,11 +14,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import * as Notifications from "expo-notifications";
 import { CARDIO, LIB, YOGA } from "@spor-defteri/core/library";
+import { requirementOf } from "@spor-defteri/core/equipment";
 import { resolveExerciseName } from "@spor-defteri/core/names";
 import { sessionEntries, targetSets } from "@spor-defteri/core/session-load";
 import { timedExercise, type WorkSet } from "@spor-defteri/core/training";
 import { useAppStore } from "../src/store/AppStoreContext";
 import type { LiveSession } from "../src/store/f1Actions";
+import {
+  afterWarmupLogged,
+  buildWarmupPlan,
+  skipRemainingWarmups,
+  startWarmupStep,
+  type WorkBackup,
+} from "../src/store/warmupFlow";
 import { ExercisePickerModal } from "../src/components/ExercisePickerModal";
 import { ensureNotificationPermission } from "../src/notifications/restTimer";
 
@@ -73,6 +81,7 @@ export default function LiveWorkoutScreen() {
   const [secStr, setSecStr] = useState("45");
   const [rir, setRir] = useState<number | null>(2);
   const [setType, setSetType] = useState<SetType>("");
+  const [workBackup, setWorkBackup] = useState<WorkBackup | null>(null);
 
   // Ekranı açık tut (prefs.wake)
   const keepAwakeEnabled = state.prefs?.wake !== false;
@@ -121,7 +130,9 @@ export default function LiveWorkoutScreen() {
       const ts = typeof e.ts === "number" ? e.ts : 0;
       if (ts >= latestTs) {
         latestTs = ts;
-        found = e.sets[e.sets.length - 1] as WorkSet;
+        const sets = e.sets as WorkSet[];
+        const lastWork = [...sets].reverse().find(s => s.t !== "w");
+        found = lastWork ?? sets[sets.length - 1];
       }
     }
     if (found) {
@@ -134,6 +145,7 @@ export default function LiveWorkoutScreen() {
       setRir(found.rir != null && found.rir !== "" ? Number(found.rir) : 2);
     }
     setSetType("");
+    setWorkBackup(null);
   }, [activeEx]);
 
   const doneByEx = useMemo(() => {
@@ -151,25 +163,41 @@ export default function LiveWorkoutScreen() {
     return live.items.every(it => (doneByEx.get(it.ex) ?? 0) >= targetSets(it));
   }, [live, doneByEx]);
 
-  const isTimed = useMemo(() => {
-    if (!activeEx) return false;
+  const { isTimed, isCardio, barWeight } = useMemo(() => {
+    if (!activeEx) return { isTimed: false, isCardio: false, barWeight: 0 };
     const resolved = resolveExerciseName(activeEx);
     const customItem = state.custom.find(c => c.name === activeEx);
-    const isCardio =
+    const cardio =
       CARDIO_SET.has(activeEx) ||
       CARDIO_SET.has(resolved) ||
       customItem?.group === CARDIO;
-    const isYoga =
+    const yoga =
       YOGA_SET.has(activeEx) ||
       YOGA_SET.has(resolved) ||
       customItem?.group === YOGA;
     const pref = state.exPrefs?.[activeEx]?.timed;
-    return timedExercise(
+    const timed = timedExercise(
       activeEx,
-      isCardio,
-      isYoga,
+      cardio,
+      yoga,
       typeof pref === "boolean" ? pref : undefined,
     );
+    const customEquip = state.custom
+      .filter((c): c is { name: string; need?: string[] } => typeof c.name === "string")
+      .map(c => ({
+        name: c.name,
+        need: Array.isArray(c.need) ? (c.need as string[]) : undefined,
+      }));
+    const prefBar = state.exPrefs?.[activeEx]?.bar;
+    const bar =
+      cardio || timed
+        ? 0
+        : prefBar != null && Number.isFinite(Number(prefBar))
+          ? Number(prefBar)
+          : requirementOf(activeEx, customEquip)?.need.includes("barbell")
+            ? 20
+            : 0;
+    return { isTimed: timed, isCardio: cardio, barWeight: bar };
   }, [activeEx, state.custom, state.exPrefs]);
 
   const activeEntry = useMemo(() => {
@@ -178,6 +206,56 @@ export default function LiveWorkoutScreen() {
       state.entries.find(e => e.date === live.date && e.ex === activeEx) ?? null
     );
   }, [live, activeEx, state.entries]);
+
+  const activeDone = activeEx ? (doneByEx.get(activeEx) ?? 0) : 0;
+
+  const warmDone = useMemo(() => {
+    if (!activeEntry || !Array.isArray(activeEntry.sets)) return 0;
+    const sid = live?.sessionId;
+    return (activeEntry.sets as (WorkSet & { sid?: string })[]).filter(
+      s => s.t === "w" && (!sid || s.sid === sid),
+    ).length;
+  }, [activeEntry, live?.sessionId]);
+
+  const warmPlan = useMemo(() => {
+    if (!activeEx || isCardio || isTimed || activeDone > 0) return [];
+    const baseWorkWeight = workBackup ? workBackup.w : parseNum(weightStr);
+    return buildWarmupPlan(baseWorkWeight, barWeight);
+  }, [activeEx, isCardio, isTimed, activeDone, workBackup, weightStr, barWeight]);
+
+  const handleSelectWarmup = (index: number) => {
+    const currentWork: WorkBackup = {
+      w: parseNum(weightStr),
+      r: Math.max(1, Math.round(parseNum(repsStr))),
+    };
+    const res = startWarmupStep(warmPlan, index, currentWork, workBackup);
+    if (!res) return;
+    setWorkBackup(res.workBackup);
+    setWeightStr(String(res.next.w));
+    setRepsStr(String(res.next.r));
+    setSetType("w");
+  };
+
+  const handleSkipWarmups = () => {
+    const res = skipRemainingWarmups(workBackup);
+    if (!res) return;
+    setWorkBackup(null);
+    setWeightStr(String(res.next.w));
+    setRepsStr(String(res.next.r));
+    setSetType("");
+  };
+
+  const handleSelectSetType = (nextType: SetType) => {
+    if (nextType !== "w" && workBackup) {
+      const res = skipRemainingWarmups(workBackup);
+      if (res) {
+        setWorkBackup(null);
+        setWeightStr(String(res.next.w));
+        setRepsStr(String(res.next.r));
+      }
+    }
+    setSetType(nextType);
+  };
 
   const handleSelectItemIdx = (index: number) => {
     updateState(draft => {
@@ -197,6 +275,7 @@ export default function LiveWorkoutScreen() {
       return;
     }
     const w = parseNum(weightStr);
+    const loggedType = setType;
     if (isTimed) {
       const sec = Math.max(1, Math.round(parseNum(secStr)));
       completeLiveSet({
@@ -204,7 +283,7 @@ export default function LiveWorkoutScreen() {
         w,
         sec,
         rir,
-        t: setType || undefined,
+        t: loggedType || undefined,
       });
     } else {
       const r = Math.max(1, Math.round(parseNum(repsStr)));
@@ -213,8 +292,26 @@ export default function LiveWorkoutScreen() {
         w,
         r,
         rir,
-        t: setType || undefined,
+        t: loggedType || undefined,
       });
+    }
+
+    if (loggedType === "w") {
+      if (workBackup) {
+        const after = afterWarmupLogged(warmPlan, warmDone + 1, workBackup);
+        setWorkBackup(after.workBackup);
+        if (after.next) {
+          setWeightStr(String(after.next.w));
+          setRepsStr(String(after.next.r));
+          setSetType(after.next.t);
+        } else {
+          setSetType("");
+        }
+      } else {
+        setSetType("");
+      }
+    } else if (workBackup) {
+      setWorkBackup(null);
     }
   };
 
@@ -304,7 +401,6 @@ export default function LiveWorkoutScreen() {
     );
   }
 
-  const activeDone = activeEx ? (doneByEx.get(activeEx) ?? 0) : 0;
   const activeTarget = activeItem ? targetSets(activeItem) : 3;
 
   const setTypeOptions: { value: SetType; label: string }[] = [
@@ -676,6 +772,103 @@ export default function LiveWorkoutScreen() {
               </View>
             </View>
 
+            {/* Isınma Rehberi */}
+            {warmPlan.length > 0 && (
+              <View
+                style={[
+                  styles.warmupBox,
+                  {
+                    backgroundColor: palette.cardAlt,
+                    borderColor: workBackup ? palette.warning : palette.border,
+                  },
+                ]}
+              >
+                <View style={styles.warmupHeader}>
+                  <Text style={[styles.fieldLabel, { color: palette.textMuted }]}>
+                    {isTr ? "Isınma Rehberi" : "Warmup Guide"}
+                  </Text>
+                  <Text style={[styles.warmupCount, { color: palette.textMuted }]}>
+                    {warmDone}/{warmPlan.length}
+                  </Text>
+                </View>
+                <View style={styles.chipRow}>
+                  {warmPlan.map((step, j) => {
+                    const isDone = j < warmDone;
+                    const isNext = j === warmDone;
+                    return (
+                      <Pressable
+                        key={`warm-${j}-${step.w}-${step.r}`}
+                        onPress={() => handleSelectWarmup(j)}
+                        style={[
+                          styles.warmChip,
+                          {
+                            backgroundColor: isDone
+                              ? palette.isDark
+                                ? "#064E3B"
+                                : "#DCFCE7"
+                              : isNext
+                                ? palette.isDark
+                                  ? "#451A03"
+                                  : "#FEF3C7"
+                                : palette.chipBg,
+                            borderColor: isDone
+                              ? palette.success
+                              : isNext
+                                ? palette.warning
+                                : palette.border,
+                          },
+                        ]}
+                      >
+                        {isDone && (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={14}
+                            color={palette.success}
+                          />
+                        )}
+                        <Text
+                          style={[
+                            styles.miniChipText,
+                            {
+                              color: isDone
+                                ? palette.isDark
+                                  ? "#A7F3D0"
+                                  : "#166534"
+                                : isNext
+                                  ? palette.isDark
+                                    ? "#FDE68A"
+                                    : "#92400E"
+                                  : palette.text,
+                            },
+                          ]}
+                        >
+                          {step.w} kg × {step.r}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {workBackup && (
+                  <Pressable
+                    onPress={handleSkipWarmups}
+                    style={[
+                      styles.skipWarmBtn,
+                      {
+                        backgroundColor: palette.primary,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="arrow-forward-circle" size={16} color="#FFFFFF" />
+                    <Text style={styles.skipWarmBtnText}>
+                      {isTr
+                        ? `Çalışma Setine Geç (${workBackup.w} kg × ${workBackup.r})`
+                        : `Switch to Working Set (${workBackup.w} kg × ${workBackup.r})`}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
             {/* RIR */}
             <View style={styles.chipBlock}>
               <Text style={[styles.fieldLabel, { color: palette.textMuted }]}>
@@ -723,7 +916,7 @@ export default function LiveWorkoutScreen() {
                   return (
                     <Pressable
                       key={opt.value || "normal"}
-                      onPress={() => setSetType(opt.value)}
+                      onPress={() => handleSelectSetType(opt.value)}
                       style={[
                         styles.typeChip,
                         {
@@ -807,11 +1000,63 @@ export default function LiveWorkoutScreen() {
                           </Text>
                         )}
                         {s.t === "w" && (
-                          <Text
-                            style={[styles.setMeta, { color: palette.warning }]}
+                          <View
+                            style={[
+                              styles.setBadge,
+                              {
+                                backgroundColor: palette.isDark
+                                  ? "#451A03"
+                                  : "#FEF3C7",
+                              },
+                            ]}
                           >
-                            {isTr ? "Isınma" : "Warmup"}
-                          </Text>
+                            <Text
+                              style={[
+                                styles.setBadgeText,
+                                { color: palette.warning },
+                              ]}
+                            >
+                              {isTr ? "I · Isınma" : "W · Warmup"}
+                            </Text>
+                          </View>
+                        )}
+                        {s.t === "d" && (
+                          <View
+                            style={[
+                              styles.setBadge,
+                              { backgroundColor: palette.chipBg },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.setBadgeText,
+                                { color: palette.primary },
+                              ]}
+                            >
+                              D · Drop
+                            </Text>
+                          </View>
+                        )}
+                        {s.t === "f" && (
+                          <View
+                            style={[
+                              styles.setBadge,
+                              {
+                                backgroundColor: palette.isDark
+                                  ? "#450A0A"
+                                  : "#FEE2E2",
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.setBadgeText,
+                                { color: palette.danger },
+                              ]}
+                            >
+                              {isTr ? "F · Tükeniş" : "F · Failure"}
+                            </Text>
+                          </View>
                         )}
                         <View style={{ flex: 1 }} />
                         <Pressable
@@ -1154,6 +1399,43 @@ const styles = StyleSheet.create({
   setIdx: { fontSize: 12, fontWeight: "700", width: 24 },
   setVal: { fontSize: 14, fontWeight: "600" },
   setMeta: { fontSize: 12 },
+  setBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  setBadgeText: { fontSize: 11, fontWeight: "700" },
+  warmupBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 10,
+    gap: 8,
+  },
+  warmupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  warmupCount: { fontSize: 12, fontWeight: "700" },
+  warmChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  skipWarmBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+  },
+  skipWarmBtnText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   footerActions: { flexDirection: "row", gap: 10 },
   footerBtn: {
     flex: 1,

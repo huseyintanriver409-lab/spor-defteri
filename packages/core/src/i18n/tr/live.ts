@@ -34,6 +34,7 @@ export default {
   l_distance: "Mesafe",
   l_reps: "Tekrar",
   warmup: "Isınma",
+  skip_warmup: "Çalışma setine geç",
   save_no_timer: "Zamanlayıcısız kaydet",
   type: "Tür",
   type_normal: "Normal",

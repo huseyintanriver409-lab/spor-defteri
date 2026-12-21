@@ -34,6 +34,7 @@ export default {
   l_distance: "Distance",
   l_reps: "Reps",
   warmup: "Warm-up",
+  skip_warmup: "Switch to working set",
   save_no_timer: "Save without timer",
   type: "Type",
   type_normal: "Normal",

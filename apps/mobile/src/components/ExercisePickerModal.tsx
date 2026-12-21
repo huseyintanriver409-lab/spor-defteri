@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   Modal,
@@ -11,10 +11,13 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { searchFold } from "@spor-defteri/core/i18n";
 import { LIB, groupLabel } from "@spor-defteri/core/library";
-import { matchesExercise } from "@spor-defteri/core/names";
 import { useAppStore } from "../store/AppStoreContext";
+import {
+  ALL_GROUP,
+  filterExercises,
+  type ExerciseOption,
+} from "../store/exerciseSearch";
 
 export interface ExercisePickerModalProps {
   visible: boolean;
@@ -22,15 +25,6 @@ export interface ExercisePickerModalProps {
   onSelect: (exerciseName: string) => void;
   selected?: string;
 }
-
-interface ExerciseOption {
-  name: string;
-  group: string;
-  isCustom: boolean;
-  isFav: boolean;
-}
-
-const ALL_GROUP = "__ALL__";
 
 export function ExercisePickerModal({
   visible,
@@ -47,6 +41,14 @@ export function ExercisePickerModal({
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [addingCustom, setAddingCustom] = useState(false);
   const [customName, setCustomName] = useState("");
+
+  useEffect(() => {
+    if (visible) {
+      setQuery("");
+      setAddingCustom(false);
+      setCustomName("");
+    }
+  }, [visible]);
 
   const favSet = useMemo(() => {
     const raw = Array.isArray(state.favs) ? state.favs : [];
@@ -84,23 +86,11 @@ export function ExercisePickerModal({
     return list;
   }, [state.custom, favSet]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim();
-    const qFold = q ? searchFold(q) : "";
-    return allExercises
-      .filter(item => {
-        if (onlyFavs && !item.isFav) return false;
-        if (groupFilter !== ALL_GROUP && item.group !== groupFilter) return false;
-        if (!qFold) return true;
-        if (searchFold(item.name).includes(qFold)) return true;
-        if (searchFold(groupLabel(item.group)).includes(qFold)) return true;
-        return matchesExercise(item.name, q);
-      })
-      .sort((a, b) => {
-        if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
-        return a.name.localeCompare(b.name, lang);
-      });
-  }, [allExercises, onlyFavs, groupFilter, query, lang]);
+  const filtered = useMemo(
+    () => filterExercises(allExercises, { query, groupFilter, onlyFavs, lang }),
+    [allExercises, onlyFavs, groupFilter, query, lang],
+  );
+  const hasQuery = query.trim().length > 0;
 
   const toggleFav = (name: string) => {
     updateState(draft => {
@@ -176,10 +166,14 @@ export function ExercisePickerModal({
             <TextInput
               value={query}
               onChangeText={setQuery}
+              editable={true}
               placeholder={isTr ? "Hareket veya kas grubu ara..." : "Search exercise or muscle..."}
               placeholderTextColor={palette.textMuted}
               style={[styles.searchInput, { color: palette.text }]}
               autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              underlineColorAndroid="transparent"
               clearButtonMode="while-editing"
             />
             {query.length > 0 && (
@@ -188,6 +182,13 @@ export function ExercisePickerModal({
               </Pressable>
             )}
           </View>
+          {hasQuery && (
+            <Text style={[styles.matchInfo, { color: palette.textMuted }]}>
+              {isTr
+                ? `${filtered.length} sonuç${groupFilter !== ALL_GROUP || onlyFavs ? " (tüm hareketlerde)" : ""}`
+                : `${filtered.length} results${groupFilter !== ALL_GROUP || onlyFavs ? " (all exercises)" : ""}`}
+            </Text>
+          )}
         </View>
 
         {/* Filter Chips */}
@@ -195,6 +196,7 @@ export function ExercisePickerModal({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="always"
             contentContainerStyle={styles.chipsContent}
           >
             <Pressable
@@ -337,7 +339,7 @@ export function ExercisePickerModal({
         <FlatList
           data={filtered}
           keyExtractor={item => item.name}
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps="always"
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
@@ -417,7 +419,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     height: 44,
   },
-  searchInput: { flex: 1, fontSize: 15 },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
+  matchInfo: { fontSize: 12, fontWeight: "600", marginTop: 6, marginLeft: 2 },
   chipsWrap: { marginTop: 10 },
   chipsContent: { paddingHorizontal: 16, gap: 8 },
   chip: {

@@ -166,6 +166,9 @@ export default function LogScreen() {
         t: setType || undefined,
       });
     }
+    if (setType === "w") {
+      setSetType("");
+    }
     triggerHaptic("set", state.prefs?.haptics !== false);
   };
 
