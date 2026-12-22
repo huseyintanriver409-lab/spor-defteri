@@ -21,6 +21,7 @@ import {
 } from "@spor-defteri/core/i18n";
 import { DEFAULTS, takeSnapshot, type Snapshot, type State } from "@spor-defteri/core/schema";
 import { loadAppState, saveAppState } from "@spor-defteri/core/storage";
+import { cloneForReact } from "./cloneForReact";
 import { getPalette, type Palette, type ThemeMode } from "../theme";
 import {
   clearRestTimer,
@@ -93,29 +94,6 @@ export interface AppStoreValue {
   exportBackup: () => BackupPayload;
   importBackup: (rawJson: string, mode: "merge" | "replace") => BackupImportResult;
   updateState: (mutator: (draft: State) => void) => void;
-}
-
-function cloneForReact(next: State): State {
-  const liveRaw = next.live as (LiveSession & Record<string, unknown>) | null;
-  return {
-    ...next,
-    entries: Array.isArray(next.entries)
-      ? next.entries.map(e => ({
-          ...e,
-          sets: Array.isArray(e.sets) ? [...e.sets] : [],
-        }))
-      : [],
-    sessions: Array.isArray(next.sessions) ? [...next.sessions] : [],
-    programs: Array.isArray(next.programs) ? [...next.programs] : [],
-    custom: Array.isArray(next.custom) ? [...next.custom] : [],
-    favs: Array.isArray(next.favs) ? [...next.favs] : [],
-    live: liveRaw
-      ? {
-          ...liveRaw,
-          items: Array.isArray(liveRaw.items) ? [...liveRaw.items] : [],
-        }
-      : null,
-  };
 }
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);

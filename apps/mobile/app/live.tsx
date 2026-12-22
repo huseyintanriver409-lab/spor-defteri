@@ -27,6 +27,7 @@ import {
   startWarmupStep,
   type WorkBackup,
 } from "../src/store/warmupFlow";
+import { createTapGuard } from "../src/store/tapGuard";
 import { ExercisePickerModal } from "../src/components/ExercisePickerModal";
 import { ensureNotificationPermission } from "../src/notifications/restTimer";
 
@@ -82,6 +83,7 @@ export default function LiveWorkoutScreen() {
   const [rir, setRir] = useState<number | null>(2);
   const [setType, setSetType] = useState<SetType>("");
   const [workBackup, setWorkBackup] = useState<WorkBackup | null>(null);
+  const [acceptTap] = useState(() => createTapGuard());
 
   // Ekranı açık tut (prefs.wake)
   const keepAwakeEnabled = state.prefs?.wake !== false;
@@ -274,6 +276,7 @@ export default function LiveWorkoutScreen() {
       setPickerVisible(true);
       return;
     }
+    if (!acceptTap()) return;
     const w = parseNum(weightStr);
     const loggedType = setType;
     if (isTimed) {

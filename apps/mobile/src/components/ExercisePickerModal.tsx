@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
   FlatList,
@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LIB, groupLabel } from "@spor-defteri/core/library";
 import { useAppStore } from "../store/AppStoreContext";
@@ -29,13 +30,17 @@ export interface ExercisePickerModalProps {
   topInset?: boolean;
 }
 
-export function ExercisePickerModal({
-  visible,
+/** Kapalıyken hiç bağlanmaz: arama kataloğu her set kaydında boşuna kurulmaz. */
+export function ExercisePickerModal({ visible, ...rest }: ExercisePickerModalProps) {
+  return visible ? <ExercisePickerContent {...rest} /> : null;
+}
+
+function ExercisePickerContent({
   onClose,
   onSelect,
   selected,
   topInset = false,
-}: ExercisePickerModalProps) {
+}: Omit<ExercisePickerModalProps, "visible">) {
   const { state, palette, lang, updateState } = useAppStore();
   const insets = useSafeAreaInsets();
   const isTr = lang === "tr";
@@ -45,14 +50,6 @@ export function ExercisePickerModal({
   const [onlyFavs, setOnlyFavs] = useState(false);
   const [addingCustom, setAddingCustom] = useState(false);
   const [customName, setCustomName] = useState("");
-
-  useEffect(() => {
-    if (visible) {
-      setQuery("");
-      setAddingCustom(false);
-      setCustomName("");
-    }
-  }, [visible]);
 
   const favSet = useMemo(() => {
     const raw = Array.isArray(state.favs) ? state.favs : [];
@@ -131,16 +128,28 @@ export function ExercisePickerModal({
     onClose();
   };
 
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      onClose();
-      return true;
-    });
-    return () => sub.remove();
-  }, [visible, onClose]);
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
-  if (!visible) return null;
+  // Ekran odağı kaybedince (sekme değişimi, /live açılışı) seçici kapanır;
+  // yoksa arkada açık kalıp geri tuşunu yutar.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        onCloseRef.current();
+        return true;
+      });
+      return () => {
+        sub.remove();
+        onCloseRef.current();
+      };
+    }, []),
+  );
+
+  // Sekme içinde MiniLiveBar örtünün üstünde kalır; son satır altından çıkabilsin.
+  const miniBarSpace = !topInset && state.live ? 64 : 0;
 
   return (
     <View
@@ -149,7 +158,7 @@ export function ExercisePickerModal({
         {
           backgroundColor: palette.bg,
           paddingTop: topInset ? insets.top : 8,
-          paddingBottom: insets.bottom,
+          paddingBottom: topInset ? insets.bottom : 0,
         },
       ]}
     >
@@ -357,7 +366,10 @@ export function ExercisePickerModal({
           data={filtered}
           keyExtractor={item => item.name}
           keyboardShouldPersistTaps="always"
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: 32 + miniBarSpace },
+          ]}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Text style={[styles.emptyText, { color: palette.textMuted }]}>

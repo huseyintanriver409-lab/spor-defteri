@@ -13,22 +13,47 @@ export interface ExerciseOption {
   searchHaystack?: string;
 }
 
+let catalog: { key: string; sorted: ExerciseOption[] } | null = null;
+
+const collators = new Map<Lang, Intl.Collator>();
+
+/**
+ * Hermes'te `localeCompare(b, lang)` her çağrıda yeni sıralayıcı kurar; tüm kataloğu
+ * sıralamak Android'de saniyeler sürer. Sıralayıcı dil başına bir kez kurulur.
+ */
+function nameComparer(lang: Lang): (a: string, b: string) => number {
+  let collator = collators.get(lang);
+  if (!collator) {
+    collator = new Intl.Collator(lang);
+    collators.set(lang, collator);
+  }
+  return collator.compare;
+}
+
 export function prepareExerciseOptions(
   items: readonly ExerciseOption[],
   lang: Lang,
 ): ExerciseOption[] {
-  return [...items]
-    .map(item => ({
-      ...item,
-      foldedName: searchFold(item.name),
-      searchHaystack: searchFold(
-        `${item.name} ${exerciseSearchText(item.name)} ${item.group} ${groupLabel(item.group)}`,
-      ),
-    }))
-    .sort((a, b) => {
-      if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
-      return a.name.localeCompare(b.name, lang);
-    });
+  // Ad/grup listesi ve dil aynıysa katlama ve sıralama yeniden yapılmaz; favoriler sonradan ayrılır.
+  const key = [lang, ...items.map(x => `${x.name}\t${x.group}\t${x.isCustom}`)].join("\n");
+  if (catalog?.key !== key) {
+    const compare = nameComparer(lang);
+    catalog = {
+      key,
+      sorted: items
+        .map(item => ({
+          ...item,
+          foldedName: searchFold(item.name),
+          searchHaystack: searchFold(
+            `${item.name} ${exerciseSearchText(item.name)} ${item.group} ${groupLabel(item.group)}`,
+          ),
+        }))
+        .sort((a, b) => compare(a.name, b.name)),
+    };
+  }
+  const favs = new Set(items.filter(x => x.isFav).map(x => x.name));
+  const options = catalog.sorted.map(x => ({ ...x, isFav: favs.has(x.name) }));
+  return [...options.filter(x => x.isFav), ...options.filter(x => !x.isFav)];
 }
 
 export interface ExerciseSearchParams {
@@ -73,9 +98,10 @@ export function filterExercises(
       return true;
     });
     if (base.length > 0 && base[0].foldedName !== undefined) return base;
+    const compare = nameComparer(lang);
     return base.sort((a, b) => {
       if (a.isFav !== b.isFav) return a.isFav ? -1 : 1;
-      return a.name.localeCompare(b.name, lang);
+      return compare(a.name, b.name);
     });
   }
 

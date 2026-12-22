@@ -15,6 +15,7 @@ import { CARDIO, LIB, YOGA } from "@spor-defteri/core/library";
 import { resolveExerciseName } from "@spor-defteri/core/names";
 import { timedExercise, type WorkSet } from "@spor-defteri/core/training";
 import { useAppStore } from "../../src/store/AppStoreContext";
+import { createTapGuard } from "../../src/store/tapGuard";
 import { ExercisePickerModal } from "../../src/components/ExercisePickerModal";
 import { triggerHaptic } from "../../src/notifications/restTimer";
 
@@ -57,6 +58,7 @@ export default function LogScreen() {
   const [secStr, setSecStr] = useState("45");
   const [rir, setRir] = useState<number | null>(2);
   const [setType, setSetType] = useState<SetType>("");
+  const [acceptTap] = useState(() => createTapGuard());
 
   const isTimed = useMemo(() => {
     const resolved = resolveExerciseName(selectedEx);
@@ -144,6 +146,7 @@ export default function LogScreen() {
   };
 
   const handleSaveSet = () => {
+    if (!acceptTap()) return;
     const w = parseNum(weightStr);
     if (isTimed) {
       const sec = Math.max(1, Math.round(parseNum(secStr)));

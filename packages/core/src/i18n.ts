@@ -108,7 +108,9 @@ export const lower = (s: string): string => s.toLocaleLowerCase(lang());
 // Arama karşılaştırması: küçült, Türkçe/aksanlı karakterleri güvenli şekilde katla (Incline = incline = İncline, şınav = sinav)
 export function searchFold(s: string): string {
   const mapped = String(s || "").replace(/[çÇğĞıİöÖşŞüÜ]/g, ch => FOLD_MAP[ch] ?? ch);
-  const lowered = lower(mapped).replace(/ı/g, "i");
+  // Türkçe harfler zaten katlandı; dile duyarlı küçültme (Hermes'te pahalı) gerekmez.
+  const lowered = mapped.toLowerCase();
+  if (/^[\x00-\x7f]*$/.test(lowered)) return lowered;
   const nfd = typeof lowered.normalize === "function" ? lowered.normalize("NFD") : lowered;
   return nfd.replace(/[\u0300-\u036f]/g, "");
 }
