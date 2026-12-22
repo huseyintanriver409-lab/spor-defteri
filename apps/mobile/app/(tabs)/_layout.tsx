@@ -61,6 +61,16 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
+          name="progress"
+          options={{
+            title: t("html.nav_progress"),
+            freezeOnBlur: true,
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="trending-up-outline" size={size} color={typeof color === "string" ? color : palette.textMuted} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="history"
           options={{
             title: t("html.btn_calendar"),

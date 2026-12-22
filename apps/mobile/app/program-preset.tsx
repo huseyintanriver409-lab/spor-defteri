@@ -5,6 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "@spor-defteri/core/i18n";
 import { isRot, type Plan } from "@spor-defteri/core/plan";
 import { programById, type ProgramDef } from "@spor-defteri/core/programs";
+import { presetWeek } from "@spor-defteri/core/weekly-load";
+import { WeeklyMap } from "../src/components/programs/WeeklyMap";
+import { createExerciseMeta } from "../src/store/exerciseMuscles";
 import { AppText, Button, Chip } from "../src/components/ui";
 import { Movements } from "../src/components/programs/Movements";
 import { useAppStore } from "../src/store/AppStoreContext";
@@ -56,6 +59,8 @@ function Detail({ preset }: { preset: ProgramDef }) {
   const place = placement ?? !hasPlan;
   const [allowAdd] = useState(() => createTapGuard());
   const summary = useMemo(() => weeklyText(preset.id, days), [preset.id, days, lang]);
+  const meta = useMemo(() => createExerciseMeta(state), [state]);
+  const week = useMemo(() => presetWeek(preset, days, meta.musclesOf), [preset, days, meta]);
 
   function add() {
     if (!allowAdd()) return;
@@ -72,6 +77,7 @@ function Detail({ preset }: { preset: ProgramDef }) {
           selected={days === n} onPress={() => setDays(n)} />)}
       </View>
       <AppText accessibilityLiveRegion="polite">{summary}</AppText>
+      <WeeklyMap week={week} />
       {preset.sessions.map(session => (
         <View key={session.name} style={{ gap: space.sm, paddingVertical: space.sm }}>
           <AppText variant="title">{preset.sessions.length > 1

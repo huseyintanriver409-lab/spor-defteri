@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { showAlert } from "../../src/components/showAlert";
 import { router, useFocusEffect } from "expo-router";
 import { t } from "@spor-defteri/core/i18n";
@@ -7,6 +7,11 @@ import { programName, type NamedProgram } from "@spor-defteri/core/programs";
 import { programItems } from "@spor-defteri/core/program-data";
 import { AppText, Button, Card, IconButton } from "../../src/components/ui";
 import { Movements } from "../../src/components/programs/Movements";
+import { WeeklyMap } from "../../src/components/programs/WeeklyMap";
+import { programsWithMap } from "../../src/components/programs/mapAvailability";
+import { useFocusedNow } from "../../src/components/progress/useFocusedNow";
+import { createExerciseMeta } from "../../src/store/exerciseMuscles";
+import { programWeek } from "../../src/store/progressStats";
 import { useAppStore } from "../../src/store/AppStoreContext";
 import { isProgramInPlan, todaysProgramId, visiblePrograms, type DeletedProgram } from "../../src/store/programActions";
 import { createTapGuard } from "../../src/store/tapGuard";
@@ -18,13 +23,16 @@ export default function Programs() {
   const [allowStart] = useState(() => createTapGuard());
   const [allowEdit] = useState(() => createTapGuard());
   const [allowCopy] = useState(() => createTapGuard());
+  const [openId, setOpenId] = useState<string | null>(null);
+  const meta = useMemo(() => createExerciseMeta(state), [state]);
+  const day = useFocusedNow("day");
+  const mapIds = useMemo(() => programsWithMap(state, meta, new Date(day)), [state, meta, day]);
+  const week = useMemo(() => openId && mapIds.has(openId) ? programWeek(state, openId, meta, new Date(day)) : null,
+    [state, openId, meta, mapIds, day]);
   const programs = useMemo(() => visiblePrograms(state).map(p => ({
     id: String(p.id), name: programName(p as NamedProgram), items: programItems({ items: p.items }),
   })), [state, lang]);
-  const [today, setToday] = useState<string | null>(null);
-  useFocusEffect(useCallback(() => {
-    setToday(todaysProgramId(state));
-  }, [state]));
+  const today = useMemo(() => todaysProgramId(state, day), [state, day]);
   useFocusEffect(useCallback(() => () => setUndo(null), []));
   useEffect(() => {
     if (!undo) return;
@@ -52,7 +60,10 @@ export default function Programs() {
         { text: t("app.cancel"), style: "cancel" },
         { text: t("app.delete"), style: "destructive", onPress: () => {
           const deleted = deleteProgram(id);
-          if (deleted) setUndo({ deleted, name });
+          if (deleted) {
+            setOpenId(current => current === id ? null : current);
+            setUndo({ deleted, name });
+          }
         } },
       ]);
   }
@@ -89,12 +100,24 @@ export default function Programs() {
                 <Button label={t("programs.start")} variant={today === id ? "primary" : "quiet"}
                   onPress={() => start(id)} style={{ flexGrow: 1, marginRight: space.sm }} />
               )}
+              {mapIds.has(id) && (
+                <Pressable accessibilityRole="button" accessibilityLabel={t("muscles.weekly")}
+                  accessibilityState={{ expanded: openId === id }}
+                  onPress={() => setOpenId(current => current === id ? null : id)}
+                  style={({ pressed }) => pressed && { backgroundColor: palette.cardAlt }}>
+                  <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <IconButton icon="body-outline" accessibilityLabel={t("muscles.weekly")}
+                      color={openId === id ? palette.primary : undefined} />
+                  </View>
+                </Pressable>
+              )}
               <IconButton icon="pencil-outline" accessibilityLabel={t("programs.edit")}
                 onPress={() => { if (!allowEdit()) return; router.push({ pathname: "/program-edit", params: { id } }); }} />
               <IconButton icon="copy-outline" accessibilityLabel={t("programs.copy")}
                 onPress={() => { if (!allowCopy()) return; copyProgram(id); }} />
               <IconButton icon="trash-outline" accessibilityLabel={t("app.delete")} onPress={() => remove(id, name)} />
             </View>
+            {openId === id && <WeeklyMap week={week} />}
           </Card>
         )}
       />

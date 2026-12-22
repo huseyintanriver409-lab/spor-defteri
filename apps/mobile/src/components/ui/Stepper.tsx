@@ -19,6 +19,7 @@ export interface StepperProps {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  onCommit?: () => void;
   onStep: (direction: -1 | 1) => void;
   keyboardType?: KeyboardTypeOptions;
   /** Ekran okuyucu metinleri; verilmezse "label −" / "label +". */
@@ -31,6 +32,7 @@ export function Stepper({
   label,
   value,
   onChangeText,
+  onCommit,
   onStep,
   keyboardType = "decimal-pad",
   decrementLabel,
@@ -79,7 +81,8 @@ export function Stepper({
             value={value}
             onChangeText={onChangeText}
             onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onBlur={() => { setFocused(false); onCommit?.(); }}
+            onSubmitEditing={onCommit}
             keyboardType={keyboardType}
             selectTextOnFocus
             accessibilityLabel={label}

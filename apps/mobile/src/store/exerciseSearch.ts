@@ -21,7 +21,7 @@ const collators = new Map<Lang, Intl.Collator>();
  * Hermes'te `localeCompare(b, lang)` her çağrıda yeni sıralayıcı kurar; tüm kataloğu
  * sıralamak Android'de saniyeler sürer. Sıralayıcı dil başına bir kez kurulur.
  */
-function nameComparer(lang: Lang): (a: string, b: string) => number {
+export function nameComparer(lang: Lang): (a: string, b: string) => number {
   let collator = collators.get(lang);
   if (!collator) {
     collator = new Intl.Collator(lang);

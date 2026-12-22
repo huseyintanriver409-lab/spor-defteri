@@ -157,10 +157,11 @@ export function defaultExerciseSets(ex: string, musclesOf: MusclesOf, max = 9): 
 export const MAIN_SHARE = .75;
 export type RankKind = "kanit" | "ana" | "yardimci";
 export type Ranked = { name: string; kind: RankKind; w: number; tier?: SessionTier; level?: Level; group?: number };
+const trCollator = new Intl.Collator("tr");
 export function rankForMuscle(muscle: string, names: string[], musclesOf: MusclesOf, counts: Record<string, number> = {}): Ranked[] {
   const have = new Set(names), seen = new Set<string>(), out: Ranked[] = [];
   const wOf = (n: string) => weightsOf(musclesOf(n))[muscle] || 0;
-  const byCount = (a: string, b: string) => (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b, "tr");
+  const byCount = (a: string, b: string) => (counts[b] || 0) - (counts[a] || 0) || trCollator.compare(a, b);
   (EVIDENCE[muscle] || []).forEach((g, i) => g.ex.filter(n => have.has(n) && !seen.has(n) && wOf(n) > 0).sort(byCount)
     .forEach(name => { seen.add(name); out.push({ name, kind: "kanit", w: wOf(name), level: g.level, group: i }); }));
   const rest = names.filter(n => !seen.has(n) && wOf(n) > 0);

@@ -91,8 +91,32 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   return vars ? s.replace(/\{(\w+)\}/g, (m, n) => n in vars ? String(vars[n]) : m) : s;
 }
 
-export const fmtNum = (n: number, opts?: Intl.NumberFormatOptions): string => new Intl.NumberFormat(locale(), opts).format(n);
-export const fmtDate = (d: Date | number, opts?: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat(locale(), opts).format(d);
+// Hermes'te her değer için yeni bir Intl biçimleyicisi oluşturmak pahalıdır.
+const numbers = new Map<string, Intl.NumberFormat>();
+const dates = new Map<string, Intl.DateTimeFormat>();
+function formatKey(loc: string, opts?: object): string {
+  return opts ? loc + JSON.stringify(opts, Object.keys(opts).sort()) : loc;
+}
+
+export function fmtNum(n: number, opts?: Intl.NumberFormatOptions): string {
+  const loc = locale(), key = formatKey(loc, opts);
+  let formatter = numbers.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(loc, opts);
+    numbers.set(key, formatter);
+  }
+  return formatter.format(n);
+}
+
+export function fmtDate(d: Date | number, opts?: Intl.DateTimeFormatOptions): string {
+  const loc = locale(), key = formatKey(loc, opts);
+  let formatter = dates.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(loc, opts);
+    dates.set(key, formatter);
+  }
+  return formatter.format(d);
+}
 
 const FOLD_MAP: Record<string, string> = {
   ç: "c", Ç: "c",
