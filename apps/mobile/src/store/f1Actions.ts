@@ -1,3 +1,4 @@
+import { beginnerVolumePlan } from "@spor-defteri/core/beginner-volume";
 import { ymd } from "@spor-defteri/core/dates";
 import { LIB, YOGA } from "@spor-defteri/core/library";
 import { resolveStaleLive } from "@spor-defteri/core/live-timeout";
@@ -15,15 +16,41 @@ import {
 import { entryBaseline, sessionEntries, targetSets } from "@spor-defteri/core/session-load";
 import { validateImportPayload } from "@spor-defteri/core/storage";
 import { e1rm, work, type WorkSet } from "@spor-defteri/core/training";
+import { sportGroup } from "@spor-defteri/core/yoga";
 
 let idSeq = 0;
-function makeId(now: number): string {
+export function makeId(now: number): string {
   idSeq = (idSeq + 1) % 46656;
   return now.toString(36) + idSeq.toString(36).padStart(3, "0") + Math.random().toString(36).slice(2, 6);
 }
 
 const KNOWN_LIB_EXERCISES = new Set(Object.values(LIB).flat());
 const YOGA_EXERCISES = new Set(LIB[YOGA] || []);
+
+const LIB_GROUPS = new Map<string, string>();
+for (const [group, names] of Object.entries(LIB)) {
+  for (const name of names) if (!LIB_GROUPS.has(name)) LIB_GROUPS.set(name, group);
+}
+
+/** Web groupOf karşılığı: kütüphane grubu, yoksa özel hareketin grubu, yoksa "Diğer". */
+export function exerciseGroup(state: State, name: string): string {
+  const resolved = resolveExerciseName(name);
+  return LIB_GROUPS.get(resolved) ?? state.custom.find(c => c.name === resolved)?.group ?? "Diğer";
+}
+
+// Web volumePlan (apps/web/src/app/beginner-volume.js): yeni başlayanın kabul ettiği set azaltması uygulanır.
+function volumeItems(state: State, program: any, now: number): any[] {
+  return beginnerVolumePlan<any>({
+    program,
+    sessions: state.sessions as any,
+    profile: state.profile,
+    trainingDates: state.entries
+      .filter(e => sportGroup(exerciseGroup(state, e.ex)) && e.sets?.some((s: any) => s.t !== "w"))
+      .map(e => e.date),
+    today: ymd(new Date(now)),
+    decisions: state.prefs?.beginnerVolume,
+  }).items;
+}
 
 function isKnownExercise(state: State, name: string): boolean {
   if (KNOWN_LIB_EXERCISES.has(name)) return true;
@@ -194,7 +221,7 @@ export function startLiveSession(
   const prog = progId ? state.programs.find(p => p.id === progId) : null;
   const items: LiveItem[] =
     prog && Array.isArray(prog.items)
-      ? prog.items.map((it: any) => ({
+      ? volumeItems(state, prog, now).map((it: any) => ({
           ex: String(it.ex),
           sets: targetSets(it),
           reps: it.reps != null ? String(it.reps) : "",

@@ -97,4 +97,6 @@ export default {
   done_toast: "Done · {dur} · {n} sets",
   done_toast_prs: "Done · {dur} · {n} sets · {prs} records",
   closed: "Workout closed",
+  rest_done_title: "RepTrack",
+  rest_done_body: "Rest is over!",
 } as Record<string, string>;

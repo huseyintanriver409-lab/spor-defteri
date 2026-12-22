@@ -1,3 +1,4 @@
+import { t, lang as currentLang, onLangChange } from "@spor-defteri/core/i18n";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as Haptics from "expo-haptics";
@@ -5,6 +6,7 @@ import * as Haptics from "expo-haptics";
 export const REST_CHANNEL_ID = "rest-timer";
 
 let channelReady = false;
+let channelLang: string | null = null;
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -16,19 +18,27 @@ Notifications.setNotificationHandler({
 });
 
 export async function ensureRestNotificationChannel(): Promise<void> {
-  if (Platform.OS !== "android" || channelReady) return;
+  const lang = currentLang();
+  if (Platform.OS !== "android" || (channelReady && channelLang === lang)) return;
   try {
+    // Ayni kanal kimligiyle yeniden cagrilir; dil degisince ad guncellenir.
     await Notifications.setNotificationChannelAsync(REST_CHANNEL_ID, {
-      name: "Dinlenme Sayacı",
+      name: t("mobile.rest_channel"),
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 150, 250],
       enableVibrate: true,
     });
     channelReady = true;
+    channelLang = lang;
   } catch {
     // Kanal oluşturulamazsa sessizce geç
   }
 }
+
+onLangChange(() => {
+  channelReady = false;
+  void ensureRestNotificationChannel();
+});
 
 export async function ensureNotificationPermission(): Promise<{
   granted: boolean;

@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, type Href } from "expo-router";
-import { useAppStore } from "../store/AppStoreContext";
+import { t } from "@spor-defteri/core/i18n";
+import { useAppStore, useRest } from "../store/AppStoreContext";
 import type { LiveSession } from "../store/f1Actions";
+import { fontSize, space, TOUCH } from "../theme";
+import { AppText } from "./ui";
 
 function formatClock(totalSec: number): string {
   const sec = Math.max(0, Math.floor(totalSec));
@@ -16,7 +19,8 @@ function formatClock(totalSec: number): string {
 }
 
 export function MiniLiveBar() {
-  const { state, palette, restRemainingSec, lang } = useAppStore();
+  const { state, palette } = useAppStore();
+  const { restRemainingSec } = useRest();
   const router = useRouter();
   const live = state.live as LiveSession | null;
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -37,36 +41,49 @@ export function MiniLiveBar() {
   if (!live) return null;
 
   const activeItem = live.items?.[live.idx] ?? live.items?.[0];
-  const label =
-    activeItem?.ex || (lang === "tr" ? "Canlı Antrenman" : "Live Workout");
+  const label = activeItem?.ex || t("mobile.live_workout");
 
   return (
     <Pressable
       onPress={() => router.push("/live" as Href)}
-      style={[
+      accessibilityRole="button"
+      accessibilityLabel={t("mobile.resume_workout")}
+      style={({ pressed }) => [
         styles.bar,
         {
-          backgroundColor: palette.primary,
+          backgroundColor: pressed ? palette.cardAlt : palette.card,
           borderColor: palette.border,
         },
       ]}
     >
       <View style={styles.left}>
-        <View style={[styles.dot, { backgroundColor: palette.success }]} />
-        <Text style={styles.clock}>{formatClock(elapsedSec)}</Text>
-        <Text style={styles.exName} numberOfLines={1}>
+        <View style={[styles.dot, { backgroundColor: palette.danger }]} />
+        <AppText variant="number" style={styles.clock}>
+          {formatClock(elapsedSec)}
+        </AppText>
+        <AppText variant="semi" style={styles.exName} numberOfLines={1}>
           {label}
-        </Text>
+        </AppText>
       </View>
 
       <View style={styles.right}>
         {restRemainingSec > 0 && (
-          <View style={styles.restBadge}>
-            <Ionicons name="timer-outline" size={13} color="#FFFFFF" />
-            <Text style={styles.restText}>{formatClock(restRemainingSec)}</Text>
+          <View
+            style={[
+              styles.restBadge,
+              { backgroundColor: palette.cardAlt, borderColor: palette.line2 },
+            ]}
+          >
+            <Ionicons name="timer-outline" size={14} color={palette.textMuted} />
+            <AppText
+              variant="eyebrow"
+              style={[styles.restText, { color: palette.text }]}
+            >
+              {formatClock(restRemainingSec)}
+            </AppText>
           </View>
         )}
-        <Ionicons name="chevron-up" size={18} color="#FFFFFF" />
+        <Ionicons name="chevron-up" size={18} color={palette.textMuted} />
       </View>
     </Pressable>
   );
@@ -77,24 +94,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginHorizontal: 12,
-    marginBottom: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+    minHeight: TOUCH,
+    marginHorizontal: space.md,
+    marginBottom: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
     borderWidth: 1,
-    gap: 10,
-    elevation: 4,
-    shadowColor: "#000000",
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+    gap: space.sm,
   },
   left: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: space.sm,
   },
   dot: {
     width: 8,
@@ -102,35 +114,28 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   clock: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "800",
-    fontVariant: ["tabular-nums"],
+    fontSize: 22,
+    lineHeight: 26,
   },
   exName: {
     flex: 1,
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: fontSize.small,
   },
   right: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: space.sm,
   },
   restBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(0,0,0,0.28)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+    borderWidth: 1,
   },
   restText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: fontSize.caption,
     fontVariant: ["tabular-nums"],
   },
 });

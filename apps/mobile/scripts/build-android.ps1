@@ -220,11 +220,26 @@ tasks.matching { it.name == "generateAutolinkingNewArchitectureFiles" }.configur
         .replace("C:/Android/sd/node_modules/react-native-safe-area-context", "C:/Android/s")
         .replace("C:/Android/sd/node_modules/react-native-screens", "C:/Android/n")
     }
-    def srcRoot = layout.buildDirectory.dir("generated/autolinking").get().asFile
-    def mirrorRoot = new File(projectDir, "build/generated/autolinking")
-    copy {
-      from srcRoot
-      into mirrorRoot
+  }
+}
+
+// app.buildDir C:/Android/cxx'e yonlendirilir, ama derleyici app/build altindaki eski yolu okur.
+// Bu gorevlerin ciktisi oraya kopyalanmali; yoksa yeni native moduller APK'ya baglanmaz, R8 kural dosyasini bulamaz.
+[
+  "generateAutolinkingNewArchitectureFiles": "generated/autolinking",
+  "generateAutolinkingPackageList": "generated/autolinking",
+  "extractProguardFiles": "intermediates/default_proguard_files",
+].each { taskName, relPath ->
+  tasks.matching { it.name == taskName }.configureEach {
+    doLast {
+      def srcRoot = layout.buildDirectory.dir(relPath).get().asFile
+      def mirrorRoot = new File(projectDir, "build/${relPath}")
+      if (srcRoot.canonicalPath != mirrorRoot.canonicalPath) {
+        copy {
+          from srcRoot
+          into mirrorRoot
+        }
+      }
     }
   }
 }

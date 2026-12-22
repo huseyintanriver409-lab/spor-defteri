@@ -1,22 +1,38 @@
 import React, { useMemo, useState } from "react";
 import {
-  Alert,
-  Modal,
+    Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { showAlert } from "../../src/components/showAlert";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { MONTHS_LONG, niceDate, pad, ymd } from "@spor-defteri/core/dates";
-import { fmtNum } from "@spor-defteri/core/i18n";
+import { fmtNum, t } from "@spor-defteri/core/i18n";
 import { volume, type WorkSet } from "@spor-defteri/core/training";
 import { useAppStore } from "../../src/store/AppStoreContext";
+import {
+  AppText,
+  Button,
+  Card,
+  IconButton,
+  Input,
+  ListRow,
+  SectionTitle,
+} from "../../src/components/ui";
+import { fonts, fontSize, radius, space, TOUCH } from "../../src/theme";
 
-const WEEKDAYS_TR = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-const WEEKDAYS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAY_KEYS = [
+  "programs.wd_mo",
+  "programs.wd_tu",
+  "programs.wd_we",
+  "programs.wd_th",
+  "programs.wd_fr",
+  "programs.wd_sa",
+  "programs.wd_su",
+] as const;
 
 interface SessionRecord {
   id: string;
@@ -31,13 +47,13 @@ function durationMinutes(s: SessionRecord): number {
   return Math.max(0, Math.round((s.end - s.start) / 60_000));
 }
 
-function formatDuration(mins: number, isTr: boolean): string {
+function formatDuration(mins: number): string {
   if (mins <= 0) return "—";
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  if (h === 0) return `${m} ${isTr ? "dk" : "min"}`;
-  if (m === 0) return `${h} ${isTr ? "sa" : "h"}`;
-  return `${h} ${isTr ? "sa" : "h"} ${m} ${isTr ? "dk" : "m"}`;
+  if (h === 0) return `${m} ${t("log.u_min")}`;
+  if (m === 0) return `${h} ${t("mobile.u_hour")}`;
+  return `${h} ${t("mobile.u_hour")} ${m} ${t("mobile.u_min_short")}`;
 }
 
 function intensityLevel(sets: number): 0 | 1 | 2 | 3 | 4 {
@@ -52,13 +68,12 @@ export default function HistoryScreen() {
   const {
     state,
     palette,
-    lang,
     deleteEntrySet,
     updateSessionDuration,
     deleteSessionDuration,
   } = useAppStore();
-  const isTr = lang === "tr";
 
+  const router = useRouter();
   const now = new Date();
   const today = ymd(now);
   const [viewYear, setViewYear] = useState(now.getFullYear());
@@ -79,8 +94,8 @@ export default function HistoryScreen() {
     return map;
   }, [state.entries]);
 
-  // Ay takvimi hücreleri (Pazartesi başlangıçlı)
-  const calendarCells = useMemo(() => {
+  // Ay takvimi hücreleri (Pazartesi başlangıçlı, 7'li hafta satırları)
+  const calendarWeeks = useMemo(() => {
     const first = new Date(viewYear, viewMonth, 1);
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const leadingBlanks = (first.getDay() + 6) % 7; // Pzt=0 .. Paz=6
@@ -90,7 +105,11 @@ export default function HistoryScreen() {
       cells.push(`${viewYear}-${pad(viewMonth + 1)}-${pad(d)}`);
     }
     while (cells.length % 7 !== 0) cells.push(null);
-    return cells;
+    const weeks: (string | null)[][] = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      weeks.push(cells.slice(i, i + 7));
+    }
+    return weeks;
   }, [viewYear, viewMonth]);
 
   const prevMonth = () => {
@@ -118,6 +137,9 @@ export default function HistoryScreen() {
       ),
     [state.entries, selectedDate],
   );
+
+  // Gelecek gün ve kaydı yoksa "Hareketler" bölümü çizilmez
+  const showMoves = dayEntries.length > 0 || selectedDate <= today;
 
   const daySessions = useMemo<SessionRecord[]>(
     () =>
@@ -170,11 +192,9 @@ export default function HistoryScreen() {
     if (!editSession) return;
     const mins = Math.round(Number(durationInput.trim()));
     if (!Number.isFinite(mins) || mins < 1 || mins > 720) {
-      Alert.alert(
-        isTr ? "Geçersiz Süre" : "Invalid Duration",
-        isTr
-          ? "Süre 1 ile 720 dakika arasında olmalıdır."
-          : "Duration must be between 1 and 720 minutes.",
+      showAlert(
+        t("mobile.invalid_duration"),
+        t("mobile.duration_range_err"),
       );
       return;
     }
@@ -187,15 +207,13 @@ export default function HistoryScreen() {
   const handleDeleteOnlyDuration = () => {
     if (!editSession) return;
     const target = editSession;
-    Alert.alert(
-      isTr ? "Yalnız Süreyi Sil" : "Delete Duration Only",
-      isTr
-        ? "Bu seansın süre kaydı silinecek; o günkü tüm set kayıtlarınız korunacaktır. Devam edilsin mi?"
-        : "Only the session duration will be removed; all your logged sets for this day will be preserved. Continue?",
+    showAlert(
+      t("mobile.del_duration_only"),
+      t("history.confirm_delete_duration"),
       [
-        { text: isTr ? "Vazgeç" : "Cancel", style: "cancel" },
+        { text: t("app.cancel"), style: "cancel" },
         {
-          text: isTr ? "Süreyi Sil" : "Delete Duration",
+          text: t("history.delete_duration"),
           style: "destructive",
           onPress: () => {
             deleteSessionDuration(target.id);
@@ -207,15 +225,13 @@ export default function HistoryScreen() {
   };
 
   const confirmDeleteSet = (entryId: string, setIndex: number, exName: string) => {
-    Alert.alert(
-      isTr ? "Seti Sil" : "Delete Set",
-      isTr
-        ? `${exName} — #${setIndex + 1} setini silmek istiyor musunuz?`
-        : `Delete set #${setIndex + 1} of ${exName}?`,
+    showAlert(
+      t("log.delete_set"),
+      t("mobile.confirm_del_set", { ex: exName, n: setIndex + 1 }),
       [
-        { text: isTr ? "Vazgeç" : "Cancel", style: "cancel" },
+        { text: t("app.cancel"), style: "cancel" },
         {
-          text: isTr ? "Sil" : "Delete",
+          text: t("app.delete"),
           style: "destructive",
           onPress: () => {
             deleteEntrySet(entryId, setIndex);
@@ -225,11 +241,7 @@ export default function HistoryScreen() {
     );
   };
 
-  const tierColors = palette.isDark
-    ? ["transparent", "#1E3A5F", "#1D4ED8", "#2563EB", "#22C55E"]
-    : ["transparent", "#DBEAFE", "#93C5FD", "#3B82F6", "#16A34A"];
-
-  const weekdays = isTr ? WEEKDAYS_TR : WEEKDAYS_EN;
+  const weekdays = WEEKDAY_KEYS.map(k => t(k));
 
   return (
     <ScrollView
@@ -240,140 +252,141 @@ export default function HistoryScreen() {
       ]}
     >
       {/* Takvim Kartı */}
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
+      <Card style={styles.calCard}>
         <View style={styles.monthHeader}>
-          <Pressable onPress={prevMonth} hitSlop={10} style={styles.monthNavBtn}>
-            <Ionicons name="chevron-back" size={22} color={palette.text} />
-          </Pressable>
-          <Text style={[styles.monthTitle, { color: palette.text }]}>
+          <IconButton
+            icon="chevron-back"
+            accessibilityLabel={t("html.prev_month_title")}
+            onPress={prevMonth}
+            color={palette.text}
+            iconSize={22}
+          />
+          <AppText variant="semi" style={styles.monthTitle}>
             {MONTHS_LONG[viewMonth]} {viewYear}
-          </Text>
-          <Pressable onPress={nextMonth} hitSlop={10} style={styles.monthNavBtn}>
-            <Ionicons name="chevron-forward" size={22} color={palette.text} />
-          </Pressable>
+          </AppText>
+          <IconButton
+            icon="chevron-forward"
+            accessibilityLabel={t("html.next_month_title")}
+            onPress={nextMonth}
+            color={palette.text}
+            iconSize={22}
+          />
         </View>
 
         <View style={styles.weekRow}>
-          {weekdays.map(w => (
-            <Text
-              key={w}
-              style={[styles.weekLabel, { color: palette.textMuted }]}
+          {weekdays.map((w, i) => (
+            <AppText
+              key={WEEKDAY_KEYS[i]}
+              variant="eyebrow"
+              style={styles.weekLabel}
             >
               {w}
-            </Text>
+            </AppText>
           ))}
         </View>
 
         <View style={styles.grid}>
-          {calendarCells.map((dateStr, idx) => {
-            if (!dateStr) {
-              return <View key={`blank-${idx}`} style={styles.dayCell} />;
-            }
-            const dayNum = Number(dateStr.slice(8, 10));
-            const setsCount = setsByDate.get(dateStr) ?? 0;
-            const tier = intensityLevel(setsCount);
-            const isSelected = dateStr === selectedDate;
-            const isToday = dateStr === today;
+          {calendarWeeks.map((week, weekIdx) => (
+            <View key={`week-${weekIdx}`} style={styles.gridRow}>
+              {week.map((dateStr, dayIdx) => {
+                if (!dateStr) {
+                  return (
+                    <View
+                      key={`blank-${weekIdx}-${dayIdx}`}
+                      style={styles.dayCell}
+                    />
+                  );
+                }
+                const dayNum = Number(dateStr.slice(8, 10));
+                const setsCount = setsByDate.get(dateStr) ?? 0;
+                const tier = intensityLevel(setsCount);
+                const isSelected = dateStr === selectedDate;
+                const isToday = dateStr === today;
 
-            return (
-              <Pressable
-                key={dateStr}
-                onPress={() => setSelectedDate(dateStr)}
-                style={[
-                  styles.dayCell,
-                  {
-                    backgroundColor: isSelected
-                      ? palette.primary
-                      : tier > 0
-                        ? tierColors[tier]
-                        : "transparent",
-                    borderColor: isToday
-                      ? palette.warning
-                      : isSelected
-                        ? palette.primary
-                        : "transparent",
-                    borderWidth: isToday || isSelected ? 1.5 : 0,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dayNum,
-                    {
-                      color: isSelected
-                        ? "#FFFFFF"
-                        : tier >= 3
-                          ? "#FFFFFF"
-                          : palette.text,
-                      fontWeight: isSelected || isToday ? "800" : "600",
-                    },
-                  ]}
-                >
-                  {dayNum}
-                </Text>
-                {setsCount > 0 && (
-                  <View
-                    style={[
-                      styles.intensityDot,
+                return (
+                  <Pressable
+                    key={dateStr}
+                    onPress={() => setSelectedDate(dateStr)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`${dayNum} ${MONTHS_LONG[viewMonth]}${isToday ? `, ${t("history.today")}` : ""}`}
+                    style={({ pressed }) => [
+                      styles.dayCell,
                       {
                         backgroundColor: isSelected
-                          ? "#FFFFFF"
-                          : tier >= 3
-                            ? "rgba(255,255,255,0.85)"
-                            : palette.primary,
+                          ? palette.primary
+                          : pressed
+                            ? palette.card3
+                            : tier > 0
+                              ? palette.cardAlt
+                              : "transparent",
+                        borderColor: isSelected
+                          ? palette.primary
+                          : isToday
+                            ? palette.text
+                            : "transparent",
                       },
                     ]}
-                  />
-                )}
-              </Pressable>
-            );
-          })}
+                  >
+                    <AppText
+                      variant={isSelected || isToday ? "semi" : "body"}
+                      style={[
+                        styles.dayNum,
+                        {
+                          color: isSelected ? palette.primaryText : palette.text,
+                        },
+                      ]}
+                    >
+                      {dayNum}
+                    </AppText>
+                    {setsCount > 0 && (
+                      <View
+                        style={[
+                          styles.loggedIndicator,
+                          {
+                            backgroundColor: isSelected
+                              ? palette.primaryText
+                              : palette.text,
+                            width: tier >= 3 ? 14 : 6,
+                          },
+                        ]}
+                      />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </View>
-      </View>
+      </Card>
 
       {/* Seçili Gün Özeti */}
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: palette.text }]}>
-          {niceDate(selectedDate)}
-        </Text>
-
+      <SectionTitle label={niceDate(selectedDate)} style={styles.sectionTop} />
+      <Card style={styles.summaryCard}>
         <View style={styles.statsRow}>
-          <View
-            style={[
-              styles.statBox,
-              { backgroundColor: palette.cardAlt, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.statLabel, { color: palette.textMuted }]}>
-              {isTr ? "Toplam Set" : "Total Sets"}
-            </Text>
-            <Text style={[styles.statVal, { color: palette.text }]}>
+          <View style={styles.statCol}>
+            <AppText variant="number" style={styles.statNum} numberOfLines={1}>
               {totalSets}
-            </Text>
+            </AppText>
+            <AppText variant="eyebrow" numberOfLines={1}>
+              {t("mobile.total_sets")}
+            </AppText>
           </View>
 
           <View
             style={[
-              styles.statBox,
-              { backgroundColor: palette.cardAlt, borderColor: palette.border },
+              styles.statCol,
+              styles.statColDivider,
+              { borderLeftColor: palette.border },
             ]}
           >
-            <Text style={[styles.statLabel, { color: palette.textMuted }]}>
-              {isTr ? "Hacim" : "Volume"}
-            </Text>
-            <Text style={[styles.statVal, { color: palette.text }]}>
-              {fmtNum(Math.round(totalVolume))} kg
-            </Text>
+            <AppText variant="number" style={styles.statNum} numberOfLines={1}>
+              {fmtNum(Math.round(totalVolume))}
+              <AppText variant="eyebrow"> {t("log.u_kg")}</AppText>
+            </AppText>
+            <AppText variant="eyebrow" numberOfLines={1}>
+              {t("html.metric_volume")}
+            </AppText>
           </View>
 
           <Pressable
@@ -383,53 +396,48 @@ export default function HistoryScreen() {
               }
             }}
             disabled={daySessions.length === 0}
-            style={[
-              styles.statBox,
-              {
-                backgroundColor: hasLongSessionWarning
-                  ? palette.isDark
-                    ? "#451A03"
-                    : "#FEF3C7"
-                  : palette.cardAlt,
-                borderColor: hasLongSessionWarning
-                  ? palette.warning
-                  : palette.border,
-              },
+            accessibilityRole="button"
+            accessibilityLabel={t("mobile.session_duration")}
+            accessibilityState={{ disabled: daySessions.length === 0 }}
+            style={({ pressed }) => [
+              styles.statCol,
+              styles.statColDivider,
+              { borderLeftColor: palette.border },
+              pressed && daySessions.length > 0 && { backgroundColor: palette.cardAlt },
             ]}
           >
+            <AppText
+              variant="number"
+              style={[
+                styles.statNum,
+                styles.statNumDur,
+                hasLongSessionWarning && { color: palette.danger },
+              ]}
+              numberOfLines={1}
+            >
+              {formatDuration(totalDurationMins)}
+            </AppText>
             <View style={styles.durationLabelRow}>
-              <Text
+              <AppText
+                variant="eyebrow"
                 style={[
-                  styles.statLabel,
-                  {
-                    color: hasLongSessionWarning
-                      ? palette.warning
-                      : palette.textMuted,
-                  },
+                  styles.durLabel,
+                  hasLongSessionWarning && { color: palette.danger },
                 ]}
+                numberOfLines={1}
               >
-                {isTr ? "Seans Süresi" : "Duration"}
-              </Text>
+                {t("history.duration")}
+              </AppText>
               {daySessions.length > 0 && (
                 <Ionicons
                   name="create-outline"
-                  size={13}
+                  size={14}
                   color={
-                    hasLongSessionWarning ? palette.warning : palette.primary
+                    hasLongSessionWarning ? palette.danger : palette.textMuted
                   }
                 />
               )}
             </View>
-            <Text
-              style={[
-                styles.statVal,
-                {
-                  color: hasLongSessionWarning ? palette.warning : palette.text,
-                },
-              ]}
-            >
-              {formatDuration(totalDurationMins, isTr)}
-            </Text>
           </Pressable>
         </View>
 
@@ -437,167 +445,127 @@ export default function HistoryScreen() {
         {hasLongSessionWarning && (
           <View
             style={[
-              styles.warnBox,
-              {
-                backgroundColor: palette.isDark ? "#451A03" : "#FEF3C7",
-                borderColor: palette.warning,
-              },
+              styles.warnRow,
+              { borderTopColor: palette.border },
             ]}
           >
-            <Ionicons name="warning" size={18} color={palette.warning} />
-            <Text
-              style={[
-                styles.warnText,
-                { color: palette.isDark ? "#FDE68A" : "#92400E" },
-              ]}
-            >
-              {isTr
-                ? "6 saat (360 dk) üzeri seans süresi görünüyor. Açık unutulmuş olabilir — düzeltmek için süre kartına dokunun."
-                : "Session duration exceeds 6 hours (360 min). It may have been left running — tap the duration card to edit."}
-            </Text>
+            <Ionicons name="alert-circle-outline" size={18} color={palette.danger} />
+            <AppText variant="small" style={[styles.warnText, { color: palette.danger }]}>
+              {t("history.long_duration")}
+            </AppText>
           </View>
         )}
 
-        {/* Birden fazla seans varsa listele */}
+        {/* Birden fazla seans varsa düz satırlarla listele */}
         {daySessions.length > 1 && (
-          <View style={styles.multiSessions}>
-            {daySessions.map((s, idx) => (
-              <Pressable
-                key={s.id}
-                onPress={() => openDurationEditor(s)}
-                style={[
-                  styles.sessionPill,
-                  {
-                    backgroundColor: palette.cardAlt,
-                    borderColor:
-                      durationMinutes(s) >= 360
-                        ? palette.warning
-                        : palette.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.sessionPillText, { color: palette.text }]}>
-                  {isTr ? `Seans #${idx + 1}` : `Session #${idx + 1}`}:{" "}
-                  {formatDuration(durationMinutes(s), isTr)}
-                </Text>
-                <Ionicons
-                  name="create-outline"
-                  size={15}
-                  color={palette.primary}
+          <View style={[styles.multiSessions, { borderTopColor: palette.border }]}>
+            {daySessions.map((s, idx) => {
+              const long = durationMinutes(s) >= 360;
+              return (
+                <ListRow
+                  key={s.id}
+                  divider={idx > 0}
+                  title={`${t("mobile.session_n", { n: idx + 1 })}: ${formatDuration(durationMinutes(s))}`}
+                  onPress={() => openDurationEditor(s)}
+                  right={
+                    <Ionicons
+                      name="create-outline"
+                      size={16}
+                      color={long ? palette.danger : palette.textMuted}
+                    />
+                  }
                 />
-              </Pressable>
-            ))}
+              );
+            })}
           </View>
         )}
-      </View>
+      </Card>
 
       {/* O Günkü Hareketler ve Setler */}
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: palette.text }]}>
-          {isTr ? "Hareketler" : "Exercises"}
-        </Text>
-
+      {showMoves && (
+        <SectionTitle label={t("bodymap.moves")} style={styles.sectionTop} />
+      )}
+      {showMoves && (
+      <Card style={styles.entriesCard}>
         {dayEntries.length === 0 ? (
-          <Text style={[styles.emptyText, { color: palette.textMuted }]}>
-            {isTr
-              ? "Bu günde kayıtlı antrenman bulunmuyor."
-              : "No workout logged on this day."}
-          </Text>
+          selectedDate <= today ? (
+            <Button
+              variant="secondary"
+              icon="add"
+              label={t("mobile.add_exercise")}
+              onPress={() =>
+                router.navigate({
+                  pathname: "/",
+                  params: { date: selectedDate, ts: Date.now() },
+                })
+              }
+              style={styles.emptyAction}
+            />
+          ) : null
         ) : (
-          <View style={styles.entriesWrap}>
-            {dayEntries.map(entry => (
+          <View>
+            {dayEntries.map((entry, entryIdx) => (
               <View
                 key={String(entry.id)}
                 style={[
-                  styles.entryGroup,
-                  {
-                    backgroundColor: palette.cardAlt,
-                    borderColor: palette.border,
+                  styles.entrySection,
+                  entryIdx > 0 && {
+                    borderTopWidth: 1,
+                    borderTopColor: palette.line2,
+                    paddingTop: space.md,
+                    marginTop: space.sm,
                   },
                 ]}
               >
-                <Text style={[styles.entryEx, { color: palette.text }]}>
+                <AppText variant="semi" style={styles.entryEx}>
                   {String(entry.ex)}
-                </Text>
+                </AppText>
                 {(entry.sets as WorkSet[]).map((s, idx) => {
                   const main =
                     s.sec != null && Number(s.sec) > 0
-                      ? `${s.w ? `${s.w} kg · ` : ""}${s.sec} sn`
-                      : `${s.w ?? 0} kg × ${s.r ?? 0}`;
+                      ? `${s.w ? `${s.w} ${t("log.u_kg")} · ` : ""}${s.sec} ${t("log.u_sec")}`
+                      : `${s.w ?? 0} ${t("log.u_kg")} × ${s.r ?? 0}`;
+                  const metaParts: string[] = [];
+                  if (s.rir != null && s.rir !== "") {
+                    metaParts.push(`${t("live.rir")} ${s.rir}`);
+                  }
+                  if (s.t === "w") metaParts.push(t("live.warmup"));
+                  if (s.t === "d") metaParts.push(t("live.type_drop"));
+                  if (s.t === "f") metaParts.push(t("live.type_failure"));
+
                   return (
-                    <View
+                    <ListRow
                       key={`${entry.id}-${idx}`}
-                      style={[
-                        styles.setRow,
-                        { borderTopColor: palette.border },
-                      ]}
-                    >
-                      <Text
-                        style={[styles.setIdx, { color: palette.textMuted }]}
-                      >
-                        #{idx + 1}
-                      </Text>
-                      <Text style={[styles.setVal, { color: palette.text }]}>
-                        {main}
-                      </Text>
-                      {s.rir != null && s.rir !== "" && (
-                        <Text
-                          style={[styles.setMeta, { color: palette.textMuted }]}
-                        >
-                          RIR {s.rir}
-                        </Text>
-                      )}
-                      {s.t === "w" && (
-                        <Text
-                          style={[styles.setMeta, { color: palette.warning }]}
-                        >
-                          {isTr ? "Isınma" : "Warmup"}
-                        </Text>
-                      )}
-                      {s.t === "d" && (
-                        <Text
-                          style={[styles.setMeta, { color: palette.warning }]}
-                        >
-                          Drop
-                        </Text>
-                      )}
-                      {s.t === "f" && (
-                        <Text
-                          style={[styles.setMeta, { color: palette.danger }]}
-                        >
-                          {isTr ? "Tükeniş" : "Failure"}
-                        </Text>
-                      )}
-                      <View style={{ flex: 1 }} />
-                      <Pressable
-                        onPress={() =>
-                          confirmDeleteSet(
-                            String(entry.id),
-                            idx,
-                            String(entry.ex),
-                          )
-                        }
-                        hitSlop={10}
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={16}
+                      divider={idx > 0}
+                      title={`#${idx + 1}  ${main}`}
+                      subtitle={
+                        metaParts.length > 0 ? metaParts.join(" · ") : undefined
+                      }
+                      style={styles.setListRow}
+                      right={
+                        <IconButton
+                          icon="trash-outline"
+                          iconSize={18}
                           color={palette.danger}
+                          accessibilityLabel={t("log.delete_set")}
+                          onPress={() =>
+                            confirmDeleteSet(
+                              String(entry.id),
+                              idx,
+                              String(entry.ex),
+                            )
+                          }
                         />
-                      </Pressable>
-                    </View>
+                      }
+                    />
                   );
                 })}
               </View>
             ))}
           </View>
         )}
-      </View>
+      </Card>
+      )}
 
       {/* Süre Düzenleme Modalı */}
       <Modal
@@ -606,69 +574,47 @@ export default function HistoryScreen() {
         animationType="fade"
         onRequestClose={() => setEditSession(null)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: palette.overlay }]}>
           <View
             style={[
               styles.modalCard,
               { backgroundColor: palette.card, borderColor: palette.border },
             ]}
           >
-            <Text style={[styles.modalTitle, { color: palette.text }]}>
-              {isTr ? "Seans Süresini Düzenle" : "Edit Session Duration"}
-            </Text>
-            <Text style={[styles.modalSub, { color: palette.textMuted }]}>
-              {isTr
-                ? "Dakika cinsinden yeni süreyi girin (1–720 dk)."
-                : "Enter new duration in minutes (1–720 min)."}
-            </Text>
+            <AppText variant="semi" style={styles.modalTitle}>
+              {t("mobile.edit_session_duration")}
+            </AppText>
 
-            <TextInput
+            <Input
+              label={t("mobile.duration_hint")}
               value={durationInput}
               onChangeText={setDurationInput}
               keyboardType="number-pad"
               placeholder="60"
-              placeholderTextColor={palette.textMuted}
-              style={[
-                styles.modalInput,
-                {
-                  backgroundColor: palette.cardAlt,
-                  borderColor: palette.border,
-                  color: palette.text,
-                },
-              ]}
+              style={styles.modalInput}
             />
 
             <View style={styles.modalRow}>
-              <Pressable
+              <Button
+                label={t("app.cancel")}
+                variant="secondary"
                 onPress={() => setEditSession(null)}
-                style={[styles.modalBtn, { backgroundColor: palette.chipBg }]}
-              >
-                <Text style={[styles.modalBtnText, { color: palette.text }]}>
-                  {isTr ? "Vazgeç" : "Cancel"}
-                </Text>
-              </Pressable>
-              <Pressable
+                style={styles.modalBtn}
+              />
+              <Button
+                label={t("live.save")}
+                variant="primary"
                 onPress={handleSaveDuration}
-                style={[styles.modalBtn, { backgroundColor: palette.primary }]}
-              >
-                <Text style={[styles.modalBtnText, { color: "#FFFFFF" }]}>
-                  {isTr ? "Kaydet" : "Save"}
-                </Text>
-              </Pressable>
+                style={styles.modalBtn}
+              />
             </View>
 
-            <Pressable
+            <Button
+              label={t("mobile.del_duration_only")}
+              variant="danger"
+              icon="trash-outline"
               onPress={handleDeleteOnlyDuration}
-              style={[
-                styles.deleteDurBtn,
-                { borderColor: palette.danger },
-              ]}
-            >
-              <Ionicons name="trash-outline" size={16} color={palette.danger} />
-              <Text style={[styles.deleteDurText, { color: palette.danger }]}>
-                {isTr ? "Yalnız Süreyi Sil" : "Delete Duration Only"}
-              </Text>
-            </Pressable>
+            />
           </View>
         </View>
       </Modal>
@@ -678,141 +624,140 @@ export default function HistoryScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 14, gap: 14 },
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
-    gap: 12,
-  },
-  cardTitle: { fontSize: 16, fontWeight: "700" },
+  content: { paddingHorizontal: space.lg, paddingTop: space.md },
+  sectionTop: { marginTop: space.md },
+  calCard: { gap: space.sm, marginBottom: 0, paddingHorizontal: space.xs },
   monthHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  monthNavBtn: { padding: 4 },
-  monthTitle: { fontSize: 16, fontWeight: "800" },
+  monthTitle: { fontSize: fontSize.xl },
   weekRow: {
     flexDirection: "row",
   },
   weekLabel: {
     flex: 1,
     textAlign: "center",
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: fontSize.caption,
   },
   grid: {
+    width: "100%",
+  },
+  gridRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
   },
   dayCell: {
-    width: "14.2857%",
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    borderWidth: 1.5,
+    borderColor: "transparent",
     aspectRatio: 1,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+    gap: 3,
+  },
+  dayNum: {
+    fontSize: fontSize.small,
+    fontVariant: ["tabular-nums"],
+  },
+  loggedIndicator: {
+    height: 2,
+  },
+  summaryCard: {
+    gap: space.md,
+    marginBottom: 0,
+  },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  statCol: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: TOUCH,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    justifyContent: "center",
     gap: 2,
   },
-  dayNum: { fontSize: 13 },
-  intensityDot: { width: 5, height: 5, borderRadius: 2.5 },
-  statsRow: { flexDirection: "row", gap: 8 },
-  statBox: {
-    flex: 1,
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 10,
-    gap: 4,
+  statColDivider: {
+    borderLeftWidth: 1,
+  },
+  statNum: {
+    fontSize: 24,
+    lineHeight: 28,
+  },
+  statNumDur: {
+    fontSize: 20,
+    lineHeight: 26,
   },
   durationLabelRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 4,
   },
-  statLabel: { fontSize: 11, fontWeight: "600" },
-  statVal: { fontSize: 15, fontWeight: "800" },
-  warnBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
+  durLabel: {
+    flexShrink: 1,
   },
-  warnText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: "600" },
-  multiSessions: { gap: 6 },
-  sessionPill: {
+  warnRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9,
-    borderWidth: 1,
+    gap: space.sm,
+    paddingTop: space.md,
+    borderTopWidth: 1,
   },
-  sessionPillText: { fontSize: 13, fontWeight: "600" },
-  emptyText: { fontSize: 13, textAlign: "center", paddingVertical: 12 },
-  entriesWrap: { gap: 10 },
-  entryGroup: {
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 10,
-    gap: 6,
+  warnText: {
+    flex: 1,
   },
-  entryEx: { fontSize: 14, fontWeight: "700" },
-  setRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingTop: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
+  multiSessions: {
+    borderTopWidth: 1,
+    paddingTop: space.xs,
   },
-  setIdx: { fontSize: 12, fontWeight: "700", width: 24 },
-  setVal: { fontSize: 14, fontWeight: "600" },
-  setMeta: { fontSize: 12 },
+  entriesCard: {
+    paddingVertical: space.md,
+  },
+  emptyAction: {
+    alignSelf: "center",
+  },
+  entrySection: {
+    gap: space.xs,
+  },
+  entryEx: {
+    paddingBottom: space.xs,
+  },
+  setListRow: {
+    paddingVertical: space.xs,
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
     alignItems: "center",
     justifyContent: "center",
-    padding: 20,
+    padding: space.lg,
   },
   modalCard: {
     width: "100%",
-    maxWidth: 360,
-    borderRadius: 16,
+    maxWidth: 380,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    padding: 18,
-    gap: 12,
+    padding: space.lg,
+    gap: space.md,
   },
-  modalTitle: { fontSize: 17, fontWeight: "800" },
-  modalSub: { fontSize: 13 },
+  modalTitle: {
+    fontSize: fontSize.xl,
+  },
   modalInput: {
-    height: 48,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    fontSize: 18,
-    fontWeight: "700",
+    fontFamily: fonts.semi,
+    fontSize: fontSize.xl,
     textAlign: "center",
+    fontVariant: ["tabular-nums"],
   },
-  modalRow: { flexDirection: "row", gap: 10 },
+  modalRow: {
+    flexDirection: "row",
+    gap: space.sm,
+  },
   modalBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: "center",
   },
-  modalBtnText: { fontSize: 14, fontWeight: "700" },
-  deleteDurBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  deleteDurText: { fontSize: 13, fontWeight: "700" },
 });

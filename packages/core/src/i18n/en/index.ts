@@ -25,6 +25,7 @@ import assistant from "./assistant.ts";
 import muscles from "./muscles.ts";
 import core from "./core.ts";
 import groups from "./groups.ts";
+import mobile from "./mobile.ts";
 
 // Her ad alanı için bir satır: import + aşağıdaki nesneye ekle
-export default { equipment, settings, html, cloud, backup, importer, baseline, live, log, tools, streak, history, home, programs, presets, library, ui, app, bodymap, stats, exercises, core_programs, ai, assistant, muscles, core, groups } as Record<string, Record<string, string>>;
+export default { equipment, settings, html, cloud, backup, importer, baseline, live, log, tools, streak, history, home, programs, presets, library, ui, app, bodymap, stats, exercises, core_programs, ai, assistant, muscles, core, groups, mobile } as Record<string, Record<string, string>>;

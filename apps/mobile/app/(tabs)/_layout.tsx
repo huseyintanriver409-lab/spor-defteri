@@ -1,15 +1,16 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Tabs } from "expo-router";
+import { t } from "@spor-defteri/core/i18n";
+import { fonts } from "../../src/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../src/store/AppStoreContext";
 import { MiniLiveBar } from "../../src/components/MiniLiveBar";
 
 export default function TabsLayout() {
-  const { palette, lang, state } = useAppStore();
+  const { palette, state } = useAppStore();
   const insets = useSafeAreaInsets();
-  const isTr = lang === "tr";
   const tabBarHeight = 56 + insets.bottom;
 
   return (
@@ -18,7 +19,7 @@ export default function TabsLayout() {
         screenOptions={{
           headerStyle: { backgroundColor: palette.card },
           headerTintColor: palette.text,
-          headerTitleStyle: { fontWeight: "700" },
+          headerTitleStyle: { fontFamily: fonts.display },
           headerShadowVisible: false,
           sceneStyle: { backgroundColor: palette.bg },
           tabBarActiveTintColor: palette.primary,
@@ -32,14 +33,14 @@ export default function TabsLayout() {
           },
           tabBarLabelStyle: {
             fontSize: 11,
-            fontWeight: "600",
+            fontFamily: fonts.display,
           },
         }}
       >
         <Tabs.Screen
           name="index"
           options={{
-            title: isTr ? "Defter" : "Log",
+            title: t("mobile.tab_log"),
             tabBarIcon: ({ color, size }) => (
               <Ionicons
                 name="barbell-outline"
@@ -50,9 +51,19 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
+          name="programs"
+          options={{
+            title: t("html.seg_programs"),
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="list-outline" size={size}
+                color={typeof color === "string" ? color : palette.textMuted} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="history"
           options={{
-            title: isTr ? "Takvim" : "Calendar",
+            title: t("html.btn_calendar"),
             tabBarIcon: ({ color, size }) => (
               <Ionicons
                 name="calendar-outline"
@@ -65,7 +76,7 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="settings"
           options={{
-            title: isTr ? "Ayarlar" : "Settings",
+            title: t("html.profile_settings"),
             tabBarIcon: ({ color, size }) => (
               <Ionicons
                 name="settings-outline"

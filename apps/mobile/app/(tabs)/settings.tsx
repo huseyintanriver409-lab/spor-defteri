@@ -1,24 +1,31 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  Modal,
+    Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   View,
 } from "react-native";
+import { showAlert } from "../../src/components/showAlert";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, type Href } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { validateImportPayload } from "@spor-defteri/core/storage";
-import type { LangPref } from "@spor-defteri/core/i18n";
+import { t, type LangPref } from "@spor-defteri/core/i18n";
 import { useAppStore } from "../../src/store/AppStoreContext";
-import type { ThemeMode } from "../../src/theme";
+import {
+  AppText,
+  Button,
+  Card,
+  Chip,
+  ListRow,
+  SectionTitle,
+} from "../../src/components/ui";
+import { radius, space, TOUCH, type ThemeMode } from "../../src/theme";
 
 const REST_OPTIONS = [60, 90, 120, 150, 180];
 
@@ -44,7 +51,6 @@ export default function SettingsScreen() {
     updateState,
   } = useAppStore();
   const router = useRouter();
-  const isTr = lang === "tr";
 
   const [busy, setBusy] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
@@ -60,22 +66,20 @@ export default function SettingsScreen() {
 
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
-        Alert.alert(
-          isTr ? "Paylaşım Desteklenmiyor" : "Sharing Unavailable",
-          isTr
-            ? `Yedek dosyası önbelleğe yazıldı: ${payload.filename}`
-            : `Backup saved to cache: ${payload.filename}`,
+        showAlert(
+          t("mobile.share_unavailable"),
+          t("mobile.backup_cached", { file: payload.filename }),
         );
         return;
       }
       await Sharing.shareAsync(file.uri, {
         mimeType: "application/json",
-        dialogTitle: isTr ? "JSON Yedeği Paylaş" : "Share JSON Backup",
+        dialogTitle: t("mobile.share_json_title"),
         UTI: "public.json",
       });
     } catch (err) {
-      Alert.alert(
-        isTr ? "Dışa Aktarma Hatası" : "Export Error",
+      showAlert(
+        t("mobile.export_error"),
         err instanceof Error ? err.message : String(err),
       );
     } finally {
@@ -103,21 +107,13 @@ export default function SettingsScreen() {
       try {
         parsed = JSON.parse(rawJson);
       } catch {
-        Alert.alert(
-          isTr ? "Geçersiz Dosya" : "Invalid File",
-          isTr
-            ? "Seçilen dosya geçerli bir JSON değil."
-            : "Selected file is not valid JSON.",
-        );
+        showAlert(t("mobile.invalid_file"), t("mobile.not_json"));
         return;
       }
 
       const validation = validateImportPayload(parsed);
       if (!validation.ok) {
-        Alert.alert(
-          isTr ? "Yedek Doğrulanamadı" : "Invalid Backup",
-          validation.error,
-        );
+        showAlert(t("backup.invalid"), validation.error);
         return;
       }
 
@@ -130,8 +126,8 @@ export default function SettingsScreen() {
         customCount: validation.state.custom.length,
       });
     } catch (err) {
-      Alert.alert(
-        isTr ? "İçe Aktarma Hatası" : "Import Error",
+      showAlert(
+        t("mobile.import_error"),
         err instanceof Error ? err.message : String(err),
       );
     } finally {
@@ -144,18 +140,29 @@ export default function SettingsScreen() {
     const res = importBackup(pendingImport.rawJson, mode);
     setPendingImport(null);
     if (!res.ok) {
-      Alert.alert(isTr ? "Hata" : "Error", res.error);
+      showAlert(t("mobile.error"), res.error);
       return;
     }
-    Alert.alert(
-      isTr ? "Yedek İçe Aktarıldı" : "Backup Imported",
+    showAlert(
+      t("mobile.backup_imported"),
       mode === "merge"
-        ? isTr
-          ? "Yedek verileri mevcut kayıtlarla başarıyla birleştirildi."
-          : "Backup data merged successfully with your existing records."
-        : isTr
-          ? "Mevcut veriler yedekle değiştirildi."
-          : "Existing data has been replaced with the backup.",
+        ? t("mobile.backup_merged")
+        : t("mobile.backup_replaced"),
+    );
+  };
+
+  const handleReplacePress = () => {
+    showAlert(
+      t("mobile.replace_data"),
+      t("mobile.confirm_replace"),
+      [
+        { text: t("mobile.confirm_replace_cancel"), style: "cancel" },
+        {
+          text: t("mobile.confirm_replace_yes"),
+          style: "destructive",
+          onPress: () => confirmImportMode("replace"),
+        },
+      ],
     );
   };
 
@@ -164,15 +171,30 @@ export default function SettingsScreen() {
   const keepAwake = state.prefs?.wake !== false;
   const hapticsEnabled = state.prefs?.haptics !== false;
 
+  const setAutoRest = (val: boolean) =>
+    updateState(draft => {
+      draft.autoRest = val;
+    });
+
+  const setKeepAwake = (val: boolean) =>
+    updateState(draft => {
+      draft.prefs = { ...(draft.prefs || {}), wake: val };
+    });
+
+  const setHapticsEnabled = (val: boolean) =>
+    updateState(draft => {
+      draft.prefs = { ...(draft.prefs || {}), haptics: val };
+    });
+
   const langOptions: { value: LangPref; label: string }[] = [
-    { value: "tr", label: "Türkçe" },
-    { value: "en", label: "English" },
+    { value: "tr", label: t("settings.lang_tr") },
+    { value: "en", label: t("settings.lang_en") },
   ];
 
   const themeOptions: { value: ThemeMode; label: string }[] = [
-    { value: "system", label: isTr ? "Sistem" : "System" },
-    { value: "dark", label: isTr ? "Koyu" : "Dark" },
-    { value: "light", label: isTr ? "Açık" : "Light" },
+    { value: "system", label: t("settings.lang_system") },
+    { value: "dark", label: t("settings.theme_dark") },
+    { value: "light", label: t("settings.theme_light") },
   ];
 
   return (
@@ -184,325 +206,158 @@ export default function SettingsScreen() {
       ]}
     >
       {/* 1. JSON Yedekleme */}
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeader}>
-          <Ionicons name="archive-outline" size={18} color={palette.primary} />
-          <Text style={[styles.cardTitle, { color: palette.text }]}>
-            {isTr ? "JSON Yedekleme" : "JSON Backup"}
-          </Text>
-        </View>
-        <Text style={[styles.helperText, { color: palette.textMuted }]}>
-          {isTr
-            ? `${state.entries.length} hareket kaydı · ${state.sessions.length} seans · ${state.programs.length} program`
-            : `${state.entries.length} entries · ${state.sessions.length} sessions · ${state.programs.length} programs`}
-        </Text>
+      <SectionTitle label={t("mobile.json_backup")} style={styles.firstSection} />
+      <Card style={styles.card}>
+        <AppText variant="small" style={{ color: palette.textMuted }}>
+          {t("mobile.backup_counts", {
+            e: state.entries.length,
+            s: state.sessions.length,
+            p: state.programs.length,
+          })}
+        </AppText>
 
         <View style={styles.btnRow}>
-          <Pressable
+          <Button
+            label={t("mobile.export")}
+            variant="primary"
+            icon={busy ? undefined : "share-outline"}
             onPress={handleExportJson}
             disabled={busy}
-            style={[
-              styles.actionBtn,
-              { backgroundColor: palette.primary, opacity: busy ? 0.6 : 1 },
-            ]}
-          >
-            {busy ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
-            ) : (
-              <>
-                <Ionicons name="share-outline" size={18} color="#FFFFFF" />
-                <Text style={styles.actionBtnText}>
-                  {isTr ? "Dışa Aktar" : "Export"}
-                </Text>
-              </>
-            )}
-          </Pressable>
-
-          <Pressable
+            style={styles.flexBtn}
+          />
+          <Button
+            label={t("mobile.import")}
+            variant="secondary"
+            icon="download-outline"
             onPress={handlePickImportJson}
             disabled={busy}
-            style={[
-              styles.actionBtn,
-              {
-                backgroundColor: palette.chipBg,
-                borderWidth: 1,
-                borderColor: palette.border,
-                opacity: busy ? 0.6 : 1,
-              },
-            ]}
-          >
-            <Ionicons
-              name="download-outline"
-              size={18}
-              color={palette.primary}
-            />
-            <Text style={[styles.actionBtnText, { color: palette.text }]}>
-              {isTr ? "İçe Aktar" : "Import"}
-            </Text>
-          </Pressable>
+            style={styles.flexBtn}
+          />
         </View>
-      </View>
+        {busy ? (
+          <ActivityIndicator color={palette.textMuted} size="small" />
+        ) : null}
+      </Card>
 
       {/* 2. Dil & Tema */}
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeader}>
-          <Ionicons
-            name="color-palette-outline"
-            size={18}
-            color={palette.primary}
-          />
-          <Text style={[styles.cardTitle, { color: palette.text }]}>
-            {isTr ? "Görünüm ve Dil" : "Appearance & Language"}
-          </Text>
-        </View>
-
+      <SectionTitle label={t("mobile.appearance_lang")} />
+      <Card style={styles.card}>
         <View style={styles.prefBlock}>
-          <Text style={[styles.prefLabel, { color: palette.textMuted }]}>
-            {isTr ? "Dil" : "Language"}
-          </Text>
-          <View style={styles.segRow}>
-            {langOptions.map(opt => {
-              const active = lang === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setLangPref(opt.value)}
-                  style={[
-                    styles.segBtn,
-                    {
-                      backgroundColor: active
-                        ? palette.primary
-                        : palette.chipBg,
-                      borderColor: active ? palette.primary : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segText,
-                      { color: active ? "#FFFFFF" : palette.text },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <AppText variant="eyebrow">{t("settings.lang_label")}</AppText>
+          <View style={styles.chipRow}>
+            {langOptions.map(opt => (
+              <Chip
+                key={opt.value}
+                label={opt.label}
+                selected={lang === opt.value}
+                tone="accent"
+                onPress={() => setLangPref(opt.value)}
+                style={styles.flexChip}
+              />
+            ))}
           </View>
         </View>
 
-        <View style={styles.prefBlock}>
-          <Text style={[styles.prefLabel, { color: palette.textMuted }]}>
-            {isTr ? "Tema" : "Theme"}
-          </Text>
-          <View style={styles.segRow}>
-            {themeOptions.map(opt => {
-              const active = themeMode === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setThemeMode(opt.value)}
-                  style={[
-                    styles.segBtn,
-                    {
-                      backgroundColor: active
-                        ? palette.primary
-                        : palette.chipBg,
-                      borderColor: active ? palette.primary : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segText,
-                      { color: active ? "#FFFFFF" : palette.text },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+        <View style={[styles.prefBlock, styles.dividerTop, { borderTopColor: palette.border }]}>
+          <AppText variant="eyebrow">{t("mobile.theme_label")}</AppText>
+          <View style={styles.chipRow}>
+            {themeOptions.map(opt => (
+              <Chip
+                key={opt.value}
+                label={opt.label}
+                selected={themeMode === opt.value}
+                tone="accent"
+                onPress={() => setThemeMode(opt.value)}
+                style={styles.flexChip}
+              />
+            ))}
           </View>
         </View>
-      </View>
+      </Card>
 
       {/* 3. Antrenman Tercihleri */}
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeader}>
-          <Ionicons name="fitness-outline" size={18} color={palette.primary} />
-          <Text style={[styles.cardTitle, { color: palette.text }]}>
-            {isTr ? "Antrenman Tercihleri" : "Workout Preferences"}
-          </Text>
-        </View>
-
+      <SectionTitle label={t("html.train_settings_title")} />
+      <Card style={styles.cardNoBottomGap}>
         <View style={styles.prefBlock}>
-          <Text style={[styles.prefLabel, { color: palette.textMuted }]}>
-            {isTr ? "Varsayılan Dinlenme Süresi" : "Default Rest Duration"}
-          </Text>
-          <View style={styles.segRow}>
-            {REST_OPTIONS.map(sec => {
-              const active = currentRest === sec;
-              return (
-                <Pressable
-                  key={sec}
-                  onPress={() =>
-                    updateState(draft => {
-                      draft.rest = sec;
-                    })
-                  }
-                  style={[
-                    styles.segBtn,
-                    {
-                      backgroundColor: active
-                        ? palette.primary
-                        : palette.chipBg,
-                      borderColor: active ? palette.primary : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segText,
-                      { color: active ? "#FFFFFF" : palette.text },
-                    ]}
-                  >
-                    {sec}s
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <AppText variant="eyebrow">{t("mobile.rest_default")}</AppText>
+          <View style={styles.chipWrapRow}>
+            {REST_OPTIONS.map(sec => (
+              <Chip
+                key={sec}
+                label={`${sec} ${t("log.u_sec")}`}
+                selected={currentRest === sec}
+                tone="accent"
+                onPress={() =>
+                  updateState(draft => {
+                    draft.rest = sec;
+                  })
+                }
+              />
+            ))}
           </View>
         </View>
 
-        <View
-          style={[styles.switchRow, { borderTopColor: palette.border }]}
-        >
-          <View style={styles.switchTextWrap}>
-            <Text style={[styles.switchTitle, { color: palette.text }]}>
-              {isTr ? "Otomatik Dinlenme" : "Auto Rest Timer"}
-            </Text>
-            <Text style={[styles.switchSub, { color: palette.textMuted }]}>
-              {isTr
-                ? "Set bitince dinlenme sayacını otomatik başlat"
-                : "Start rest countdown automatically after each set"}
-            </Text>
-          </View>
-          <Switch
-            value={autoRest}
-            onValueChange={val =>
-              updateState(draft => {
-                draft.autoRest = val;
-              })
-            }
-            trackColor={{ false: palette.border, true: palette.primary }}
-          />
-        </View>
+        <ListRow
+          title={t("html.auto_rest")}
+          onPress={() => setAutoRest(!autoRest)}
+          style={styles.switchRow}
+          right={
+            <Switch
+              value={autoRest}
+              onValueChange={setAutoRest}
+              accessibilityLabel={t("html.auto_rest")}
+              thumbColor={palette.text}
+              trackColor={{ false: palette.border, true: palette.primary }}
+            />
+          }
+        />
 
-        <View
-          style={[styles.switchRow, { borderTopColor: palette.border }]}
-        >
-          <View style={styles.switchTextWrap}>
-            <Text style={[styles.switchTitle, { color: palette.text }]}>
-              {isTr ? "Ekranı Açık Tut" : "Keep Screen Awake"}
-            </Text>
-            <Text style={[styles.switchSub, { color: palette.textMuted }]}>
-              {isTr
-                ? "Canlı antrenman ekranında ekranın kapanmasını önle"
-                : "Prevent screen sleep during live workouts"}
-            </Text>
-          </View>
-          <Switch
-            value={keepAwake}
-            onValueChange={val =>
-              updateState(draft => {
-                draft.prefs = { ...(draft.prefs || {}), wake: val };
-              })
-            }
-            trackColor={{ false: palette.border, true: palette.primary }}
-          />
-        </View>
+        <ListRow
+          title={t("mobile.keep_awake")}
+          onPress={() => setKeepAwake(!keepAwake)}
+          style={styles.switchRow}
+          right={
+            <Switch
+              value={keepAwake}
+              onValueChange={setKeepAwake}
+              accessibilityLabel={t("mobile.keep_awake")}
+              thumbColor={palette.text}
+              trackColor={{ false: palette.border, true: palette.primary }}
+            />
+          }
+        />
 
-        <View
-          style={[styles.switchRow, { borderTopColor: palette.border }]}
-        >
-          <View style={styles.switchTextWrap}>
-            <Text style={[styles.switchTitle, { color: palette.text }]}>
-              {isTr ? "Titreşim (Haptics)" : "Haptics / Vibration"}
-            </Text>
-            <Text style={[styles.switchSub, { color: palette.textMuted }]}>
-              {isTr
-                ? "Set kaydı ve dinlenme bitişinde dokunsal geri bildirim"
-                : "Tactile feedback on set completion and rest finish"}
-            </Text>
-          </View>
-          <Switch
-            value={hapticsEnabled}
-            onValueChange={val =>
-              updateState(draft => {
-                draft.prefs = { ...(draft.prefs || {}), haptics: val };
-              })
-            }
-            trackColor={{ false: palette.border, true: palette.primary }}
-          />
-        </View>
-      </View>
+        <ListRow
+          title={t("html.haptic")}
+          onPress={() => setHapticsEnabled(!hapticsEnabled)}
+          style={styles.switchRow}
+          right={
+            <Switch
+              value={hapticsEnabled}
+              onValueChange={setHapticsEnabled}
+              accessibilityLabel={t("html.haptic")}
+              thumbColor={palette.text}
+              trackColor={{ false: palette.border, true: palette.primary }}
+            />
+          }
+        />
+      </Card>
 
-      {/* 4. Geliştirici */}
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: palette.card, borderColor: palette.border },
+      {/* 4. Geliştirici (başlıksız, soluk ve küçük tek satır) */}
+      <Pressable
+        onPress={() => router.push("/f0-smoke" as Href)}
+        accessibilityRole="button"
+        accessibilityLabel={t("mobile.dev_drive_probe")}
+        style={({ pressed }) => [
+          styles.devRow,
+          pressed && { backgroundColor: palette.cardAlt },
         ]}
       >
-        <View style={styles.cardHeader}>
-          <Ionicons
-            name="construct-outline"
-            size={18}
-            color={palette.textMuted}
-          />
-          <Text style={[styles.cardTitle, { color: palette.text }]}>
-            {isTr ? "Geliştirici" : "Developer"}
-          </Text>
-        </View>
-
-        <Pressable
-          onPress={() => router.push("/f0-smoke" as Href)}
-          style={[
-            styles.devBtn,
-            { backgroundColor: palette.cardAlt, borderColor: palette.border },
-          ]}
-        >
-          <View style={styles.devBtnLeft}>
-            <Ionicons name="cloud-outline" size={18} color={palette.primary} />
-            <Text style={[styles.devBtnText, { color: palette.text }]}>
-              {isTr
-                ? "F0 Kanıt & Google Drive Provası"
-                : "F0 Smoke & Google Drive Probe"}
-            </Text>
-          </View>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={palette.textMuted}
-          />
-        </Pressable>
-      </View>
+        <AppText variant="small" style={{ color: palette.textMuted }}>
+          {t("mobile.dev_drive_probe")}
+        </AppText>
+        <Ionicons name="chevron-forward" size={14} color={palette.textMuted} />
+      </Pressable>
 
       {/* İçe Aktarma Onay Modalı (Birleştir / Değiştir) */}
       <Modal
@@ -511,89 +366,75 @@ export default function SettingsScreen() {
         animationType="fade"
         onRequestClose={() => setPendingImport(null)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: palette.overlay }]}>
           <View
             style={[
               styles.modalCard,
               { backgroundColor: palette.card, borderColor: palette.border },
             ]}
           >
-            <Text style={[styles.modalTitle, { color: palette.text }]}>
-              {isTr ? "JSON Yedek İçe Aktar" : "Import JSON Backup"}
-            </Text>
+            <AppText variant="semi" style={styles.modalTitle}>
+              {t("mobile.import_json_title")}
+            </AppText>
             {pendingImport && (
               <>
-                <Text style={[styles.modalFile, { color: palette.textMuted }]}>
+                <AppText variant="small" style={{ color: palette.textMuted }}>
                   {pendingImport.filename}
-                </Text>
-                <View
-                  style={[
-                    styles.summaryBox,
-                    {
-                      backgroundColor: palette.cardAlt,
-                      borderColor: palette.border,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.summaryLine, { color: palette.text }]}>
-                    {isTr ? "Hareket Kayıtları (entries)" : "Entries"}:{" "}
-                    {pendingImport.entriesCount}
-                  </Text>
-                  <Text style={[styles.summaryLine, { color: palette.text }]}>
-                    {isTr ? "Seanslar (sessions)" : "Sessions"}:{" "}
-                    {pendingImport.sessionsCount}
-                  </Text>
-                  <Text style={[styles.summaryLine, { color: palette.text }]}>
-                    {isTr ? "Programlar (programs)" : "Programs"}:{" "}
-                    {pendingImport.programsCount}
-                  </Text>
-                  <Text style={[styles.summaryLine, { color: palette.text }]}>
-                    {isTr ? "Özel Hareketler (custom)" : "Custom Exercises"}:{" "}
-                    {pendingImport.customCount}
-                  </Text>
+                </AppText>
+
+                <View style={styles.summaryList}>
+                  <ListRow
+                    title={t("mobile.sum_entries")}
+                    divider={false}
+                    right={
+                      <AppText variant="number" style={styles.summaryNum}>
+                        {pendingImport.entriesCount}
+                      </AppText>
+                    }
+                  />
+                  <ListRow
+                    title={t("mobile.sum_sessions")}
+                    right={
+                      <AppText variant="number" style={styles.summaryNum}>
+                        {pendingImport.sessionsCount}
+                      </AppText>
+                    }
+                  />
+                  <ListRow
+                    title={t("mobile.sum_programs")}
+                    right={
+                      <AppText variant="number" style={styles.summaryNum}>
+                        {pendingImport.programsCount}
+                      </AppText>
+                    }
+                  />
+                  <ListRow
+                    title={t("mobile.sum_custom")}
+                    right={
+                      <AppText variant="number" style={styles.summaryNum}>
+                        {pendingImport.customCount}
+                      </AppText>
+                    }
+                  />
                 </View>
 
-                <Pressable
-                  onPress={() => confirmImportMode("merge")}
-                  style={[
-                    styles.modalPrimaryBtn,
-                    { backgroundColor: palette.primary },
-                  ]}
-                >
-                  <Text style={styles.modalPrimaryText}>
-                    {isTr ? "Birleştir (Önerilen)" : "Merge (Recommended)"}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => confirmImportMode("replace")}
-                  style={[
-                    styles.modalDangerBtn,
-                    { borderColor: palette.danger },
-                  ]}
-                >
-                  <Text
-                    style={[styles.modalDangerText, { color: palette.danger }]}
-                  >
-                    {isTr
-                      ? "Değiştir (Mevcut Veriyi Sil)"
-                      : "Replace (Overwrite Current Data)"}
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setPendingImport(null)}
-                  style={styles.modalCancelBtn}
-                >
-                  <Text
-                    style={[
-                      styles.modalCancelText,
-                      { color: palette.textMuted },
-                    ]}
-                  >
-                    {isTr ? "Vazgeç" : "Cancel"}
-                  </Text>
-                </Pressable>
+                <View style={styles.modalActions}>
+                  <Button
+                    label={t("mobile.merge_recommended")}
+                    variant="primary"
+                    onPress={() => confirmImportMode("merge")}
+                  />
+                  <Button
+                    label={t("mobile.replace_data")}
+                    variant="danger"
+                    onPress={handleReplacePress}
+                  />
+                  <Button
+                    label={t("app.cancel")}
+                    variant="quiet"
+                    onPress={() => setPendingImport(null)}
+                  />
+                </View>
               </>
             )}
           </View>
@@ -605,97 +446,50 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 14, gap: 14 },
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
-    gap: 12,
+  content: { paddingHorizontal: space.lg, paddingTop: space.sm },
+  firstSection: { marginTop: space.sm },
+  card: { gap: space.md },
+  cardNoBottomGap: { paddingBottom: space.xs },
+  btnRow: { flexDirection: "row", gap: space.sm },
+  flexBtn: { flex: 1 },
+  prefBlock: { gap: space.sm },
+  dividerTop: {
+    borderTopWidth: 1,
+    paddingTop: space.md,
   },
-  cardHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cardTitle: { fontSize: 16, fontWeight: "700" },
-  helperText: { fontSize: 12 },
-  btnRow: { flexDirection: "row", gap: 10 },
-  actionBtn: {
-    flex: 1,
+  chipRow: { flexDirection: "row", gap: space.xs },
+  chipWrapRow: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 10,
+    flexWrap: "wrap",
+    gap: space.xs,
+    paddingBottom: space.sm,
   },
-  actionBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
-  prefBlock: { gap: 6 },
-  prefLabel: { fontSize: 12, fontWeight: "600" },
-  segRow: { flexDirection: "row", gap: 6 },
-  segBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  segText: { fontSize: 13, fontWeight: "700" },
-  switchRow: {
+  flexChip: { flex: 1 },
+  switchRow: { minHeight: TOUCH },
+  devRow: {
+    minHeight: TOUCH,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.xs,
+    marginTop: space.sm,
   },
-  switchTextWrap: { flex: 1, gap: 2 },
-  switchTitle: { fontSize: 14, fontWeight: "600" },
-  switchSub: { fontSize: 12 },
-  devBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  devBtnLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
-  devBtnText: { fontSize: 14, fontWeight: "600" },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
     alignItems: "center",
     justifyContent: "center",
-    padding: 20,
+    padding: space.lg,
   },
   modalCard: {
     width: "100%",
-    maxWidth: 360,
-    borderRadius: 16,
+    maxWidth: 390,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    padding: 18,
-    gap: 12,
+    padding: space.lg,
+    gap: space.md,
   },
-  modalTitle: { fontSize: 17, fontWeight: "800" },
-  modalFile: { fontSize: 12 },
-  summaryBox: {
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 12,
-    gap: 4,
-  },
-  summaryLine: { fontSize: 13, fontWeight: "600" },
-  modalPrimaryBtn: {
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  modalPrimaryText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
-  modalDangerBtn: {
-    paddingVertical: 11,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  modalDangerText: { fontSize: 13, fontWeight: "700" },
-  modalCancelBtn: { paddingVertical: 6, alignItems: "center" },
-  modalCancelText: { fontSize: 13, fontWeight: "600" },
+  modalTitle: { fontSize: 18 },
+  summaryList: { marginVertical: space.xs },
+  summaryNum: { fontSize: 22, lineHeight: 26 },
+  modalActions: { gap: space.sm },
 });

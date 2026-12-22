@@ -1,11 +1,24 @@
 import React from "react";
 import { Stack } from "expo-router";
+import { t } from "@spor-defteri/core/i18n";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppStoreProvider, useAppStore } from "../src/store/AppStoreContext";
+import { fonts } from "../src/theme";
+
+const FONT_ASSETS = {
+  [fonts.body]: require("../assets/fonts/Archivo-Regular.ttf"),
+  [fonts.semi]: require("../assets/fonts/Archivo-SemiBold.ttf"),
+  [fonts.display]: require("../assets/fonts/Archivo-Display.ttf"),
+};
 
 function RootNavigator() {
   const { palette } = useAppStore();
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+
+  // Yükleme başarısız olursa sistem fontuyla devam edilir.
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <>
@@ -14,11 +27,14 @@ function RootNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: palette.card },
           headerTintColor: palette.text,
-          headerTitleStyle: { fontWeight: "700" },
+          headerTitleStyle: { fontFamily: fonts.display, fontSize: 20 },
           contentStyle: { backgroundColor: palette.bg },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="program-edit" options={{ title: t("programs.new_program") }} />
+        <Stack.Screen name="program-library" options={{ title: t("presets.ready_programs") }} />
+        <Stack.Screen name="program-preset" options={{ title: t("presets.detail") }} />
         <Stack.Screen
           name="live"
           options={{
@@ -29,7 +45,7 @@ function RootNavigator() {
         />
         <Stack.Screen
           name="f0-smoke"
-          options={{ title: "F0 Kanıt & Drive" }}
+          options={{ title: t("mobile.f0_title") }}
         />
       </Stack>
     </>

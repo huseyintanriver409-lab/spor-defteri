@@ -97,4 +97,6 @@ export default {
   done_toast: "Bitti · {dur} · {n} set",
   done_toast_prs: "Bitti · {dur} · {n} set · {prs} rekor",
   closed: "Antrenman kapatıldı",
+  rest_done_title: "RepTrack",
+  rest_done_body: "Dinlenme bitti!",
 } as Record<string, string>;

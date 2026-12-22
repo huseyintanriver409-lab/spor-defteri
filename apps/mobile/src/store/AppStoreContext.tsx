@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppState, useColorScheme, type AppStateStatus } from "react-native";
+import { Appearance, AppState, useColorScheme, type AppStateStatus } from "react-native";
 import {
   getLangPref,
   lang as currentLang,
@@ -19,7 +19,13 @@ import {
   type Lang,
   type LangPref,
 } from "@spor-defteri/core/i18n";
-import { DEFAULTS, takeSnapshot, type Snapshot, type State } from "@spor-defteri/core/schema";
+import {
+  DEFAULTS,
+  takeSnapshot,
+  type Snapshot,
+  type Stamped,
+  type State,
+} from "@spor-defteri/core/schema";
 import { loadAppState, saveAppState } from "@spor-defteri/core/storage";
 import { cloneForReact } from "./cloneForReact";
 import { getPalette, type Palette, type ThemeMode } from "../theme";
@@ -59,6 +65,17 @@ import {
   type ManualSetInput,
   type StaleCheckResult,
 } from "./f1Actions";
+import {
+  applyPreset,
+  copyProgram,
+  deleteProgram,
+  restoreProgram,
+  saveProgram,
+  type ApplyPresetResult,
+  type DeletedProgram,
+  type SaveProgramInput,
+  type SaveProgramResult,
+} from "./programActions";
 
 // Dil adaptörlerini modül yüklenirken bağla
 setLangStore(mmkvLangStore);
@@ -74,9 +91,7 @@ export interface AppStoreValue {
   setThemeMode: (mode: ThemeMode) => void;
   palette: Palette;
 
-  // Dinlenme sayacı (tEnd bazlı)
-  restRemainingSec: number;
-  restDurationSec: number;
+  // Dinlenme sayacı aksiyonları (tEnd bazlı)
   startRest: (seconds: number) => void;
   stopRest: () => void;
   adjustRest: (deltaSec: number) => void;
@@ -94,9 +109,26 @@ export interface AppStoreValue {
   exportBackup: () => BackupPayload;
   importBackup: (rawJson: string, mode: "merge" | "replace") => BackupImportResult;
   updateState: (mutator: (draft: State) => void) => void;
+
+  // Program aksiyonları
+  saveProgram: (input: SaveProgramInput) => SaveProgramResult;
+  copyProgram: (id: string) => Stamped | null;
+  deleteProgram: (id: string) => DeletedProgram | null;
+  restoreProgram: (deleted: DeletedProgram) => boolean;
+  applyPreset: (presetId: string, days: number, placeInPlan: boolean) => ApplyPresetResult | null;
+}
+
+export interface RestValue {
+  restRemainingSec: number;
+  restDurationSec: number;
+  startRest: (seconds: number) => void;
+  stopRest: () => void;
+  adjustRest: (deltaSec: number) => void;
 }
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
+const PaletteContext = createContext<Palette | null>(null);
+const RestContext = createContext<RestValue | null>(null);
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
@@ -209,8 +241,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     void cancelRestNotification(prevId).then(async () => {
       const notifId = await scheduleRestDoneNotification(
         sec,
-        t("live.rest_done_title") !== "live.rest_done_title" ? t("live.rest_done_title") : "RepTrack",
-        t("live.rest_done_body") !== "live.rest_done_body" ? t("live.rest_done_body") : "Dinlenme bitti!",
+        t("live.rest_done_title"),
+        t("live.rest_done_body"),
       );
       if (restEndMsRef.current === endMs) {
         restNotifIdRef.current = notifId;
@@ -244,8 +276,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       void cancelRestNotification(prevId).then(async () => {
         const notifId = await scheduleRestDoneNotification(
           remaining,
-          t("live.rest_done_title") !== "live.rest_done_title" ? t("live.rest_done_title") : "RepTrack",
-          t("live.rest_done_body") !== "live.rest_done_body" ? t("live.rest_done_body") : "Dinlenme bitti!",
+          t("live.rest_done_title"),
+          t("live.rest_done_body"),
         );
         if (restEndMsRef.current === nextEnd) {
           restNotifIdRef.current = notifId;
@@ -315,6 +347,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       clearInterval(iv);
     };
   }, [checkStaleLive, stopRest]);
+
+  // Sistem pencereleri (Alert) ve klavye de seçilen temada açılsın.
+  useEffect(() => {
+    Appearance.setColorScheme(themeMode === "system" ? "auto" : themeMode);
+  }, [themeMode]);
 
   const handleSetThemeMode = useCallback((mode: ThemeMode) => {
     setThemePref(mode);
@@ -437,6 +474,51 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [persistState],
   );
 
+  const handleSaveProgram = useCallback(
+    (input: SaveProgramInput): SaveProgramResult => {
+      const res = saveProgram(stateRef.current, input, Date.now());
+      if (res.ok) persistState(stateRef.current);
+      return res;
+    },
+    [persistState],
+  );
+
+  const handleCopyProgram = useCallback(
+    (id: string): Stamped | null => {
+      const copy = copyProgram(stateRef.current, id, Date.now());
+      if (copy) persistState(stateRef.current);
+      return copy;
+    },
+    [persistState],
+  );
+
+  const handleDeleteProgram = useCallback(
+    (id: string): DeletedProgram | null => {
+      const deleted = deleteProgram(stateRef.current, id, Date.now());
+      if (deleted) persistState(stateRef.current);
+      return deleted;
+    },
+    [persistState],
+  );
+
+  const handleRestoreProgram = useCallback(
+    (deleted: DeletedProgram): boolean => {
+      const ok = restoreProgram(stateRef.current, deleted);
+      if (ok) persistState(stateRef.current);
+      return ok;
+    },
+    [persistState],
+  );
+
+  const handleApplyPreset = useCallback(
+    (presetId: string, days: number, placeInPlan: boolean): ApplyPresetResult | null => {
+      const res = applyPreset(stateRef.current, presetId, days, placeInPlan, Date.now());
+      if (res) persistState(stateRef.current);
+      return res;
+    },
+    [persistState],
+  );
+
   const palette = useMemo(
     () => getPalette(themeMode, systemScheme),
     [themeMode, systemScheme],
@@ -452,8 +534,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       themeMode,
       setThemeMode: handleSetThemeMode,
       palette,
-      restRemainingSec,
-      restDurationSec,
       startRest,
       stopRest,
       adjustRest,
@@ -469,6 +549,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       exportBackup: handleExportBackup,
       importBackup: handleImportBackup,
       updateState: handleUpdateState,
+      saveProgram: handleSaveProgram,
+      copyProgram: handleCopyProgram,
+      deleteProgram: handleDeleteProgram,
+      restoreProgram: handleRestoreProgram,
+      applyPreset: handleApplyPreset,
     }),
     [
       ready,
@@ -479,8 +564,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       themeMode,
       handleSetThemeMode,
       palette,
-      restRemainingSec,
-      restDurationSec,
       startRest,
       stopRest,
       adjustRest,
@@ -496,16 +579,54 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       handleExportBackup,
       handleImportBackup,
       handleUpdateState,
+      handleSaveProgram,
+      handleCopyProgram,
+      handleDeleteProgram,
+      handleRestoreProgram,
+      handleApplyPreset,
     ],
   );
 
-  return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
+  const restValue = useMemo<RestValue>(
+    () => ({
+      restRemainingSec,
+      restDurationSec,
+      startRest,
+      stopRest,
+      adjustRest,
+    }),
+    [restRemainingSec, restDurationSec, startRest, stopRest, adjustRest],
+  );
+
+  return (
+    <PaletteContext.Provider value={palette}>
+      <AppStoreContext.Provider value={value}>
+        <RestContext.Provider value={restValue}>{children}</RestContext.Provider>
+      </AppStoreContext.Provider>
+    </PaletteContext.Provider>
+  );
 }
 
 export function useAppStore(): AppStoreValue {
   const ctx = useContext(AppStoreContext);
   if (!ctx) {
     throw new Error("useAppStore must be used inside AppStoreProvider");
+  }
+  return ctx;
+}
+
+export function usePalette(): Palette {
+  const ctx = useContext(PaletteContext);
+  if (!ctx) {
+    throw new Error("usePalette must be used inside AppStoreProvider");
+  }
+  return ctx;
+}
+
+export function useRest(): RestValue {
+  const ctx = useContext(RestContext);
+  if (!ctx) {
+    throw new Error("useRest must be used inside AppStoreProvider");
   }
   return ctx;
 }
