@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { showAlert } from "../../src/components/showAlert";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { MONTHS_LONG, niceDate, pad, ymd } from "@spor-defteri/core/dates";
 import { fmtNum, t } from "@spor-defteri/core/i18n";

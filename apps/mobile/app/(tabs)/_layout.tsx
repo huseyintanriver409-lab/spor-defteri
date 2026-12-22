@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Tabs } from "expo-router";
 import { t } from "@spor-defteri/core/i18n";
 import { fonts } from "../../src/theme";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppStore } from "../../src/store/AppStoreContext";
 import { MiniLiveBar } from "../../src/components/MiniLiveBar";

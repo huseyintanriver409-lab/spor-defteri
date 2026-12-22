@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Circle, Line, Path, Text } from "react-native-svg";
 import { shortDate } from "@spor-defteri/core/dates";
 import { t } from "@spor-defteri/core/i18n";

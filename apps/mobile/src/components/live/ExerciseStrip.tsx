@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { t } from "@spor-defteri/core/i18n";
 import { targetSets } from "@spor-defteri/core/session-load";
 import { usePalette } from "../../store/AppStoreContext";

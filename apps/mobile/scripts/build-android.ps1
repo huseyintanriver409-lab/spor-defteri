@@ -255,6 +255,14 @@ tasks.matching { it.name == "generateAutolinkingNewArchitectureFiles" }.configur
     throw "gradlew.bat bulunamadi. Once -Prebuild ile calistirin."
   }
 
+  # JS paketleme gorevi eski ciktilari silmez; artik kullanilmayan font/gorsel APK'da kalir.
+  foreach ($gen in @("C:\Android\cxx\build\app\generated", (Join-Path $androidDir "app\build\generated"))) {
+    foreach ($kind in @("res", "assets")) {
+      $stale = Join-Path $gen "$kind\react\release"
+      if (Test-Path $stale) { Remove-Item $stale -Recurse -Force }
+    }
+  }
+
   Write-Host "==> Gradle $gradleTask ($Arch) baslatiliyor (ASCII yol: $asciiAndroidDir)..." -ForegroundColor Cyan
   Push-Location $asciiAndroidDir
   try {

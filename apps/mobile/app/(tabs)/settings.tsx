@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { showAlert } from "../../src/components/showAlert";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter, type Href } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";

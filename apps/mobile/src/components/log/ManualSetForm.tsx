@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { t, type Lang } from "@spor-defteri/core/i18n";
 import { space, TOUCH, type Palette } from "../../theme";
 import { AppText, Button, Chip, SectionTitle, Stepper } from "../ui";

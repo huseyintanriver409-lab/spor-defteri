@@ -6,7 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePalette } from "../../store/AppStoreContext";
 import { TOUCH } from "../../theme";
 import type { IconName } from "./Button";
