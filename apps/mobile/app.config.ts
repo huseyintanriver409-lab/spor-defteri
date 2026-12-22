@@ -49,6 +49,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       permissions: [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.SCHEDULE_EXACT_ALARM",
+        // Android 13+: dinlenme bildirimi zamanında gelsin (yoksa ~1 dk gecikir). Play'de zamanlayıcı beyanı ister.
+        "android.permission.USE_EXACT_ALARM",
         "android.permission.VIBRATE",
       ],
     },
