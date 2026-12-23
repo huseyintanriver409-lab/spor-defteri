@@ -63,6 +63,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       "expo-router",
       "@react-native-google-signin/google-signin",
       ["expo-notifications", { icon: "./assets/notification.png", color: ACCENT }],
+      // Ölçü ve renk src/components/Intro.tsx ile aynı: açılış animasyonu bu görüntüden devam eder
+      ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 240, backgroundColor: ACCENT }],
       "expo-localization",
       "expo-sharing",
     ],

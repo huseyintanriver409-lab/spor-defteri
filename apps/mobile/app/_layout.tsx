@@ -1,12 +1,18 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { Stack } from "expo-router";
 import { t } from "@spor-defteri/core/i18n";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
+import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppStoreProvider, useAppStore } from "../src/store/AppStoreContext";
 import { CloudProvider } from "../src/cloud/CloudContext";
+import { Intro } from "../src/components/Intro";
 import { fonts } from "../src/theme";
+
+// Açılış ekranı, animasyon (Intro) aynı görüntüyle hazır olana dek kalır
+void SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 0 });
 
 const FONT_ASSETS = {
   [fonts.body]: require("../assets/fonts/Archivo-Regular.ttf"),
@@ -15,15 +21,17 @@ const FONT_ASSETS = {
 };
 
 function RootNavigator() {
-  const { palette } = useAppStore();
+  const { palette, ready, state } = useAppStore();
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+  const [intro, setIntro] = useState(true);
+  const endIntro = useCallback(() => setIntro(false), []);
 
   // Yükleme başarısız olursa sistem fontuyla devam edilir.
   if (!fontsLoaded && !fontError) return null;
 
   return (
     <>
-      <StatusBar style={palette.isDark ? "light" : "dark"} />
+      <StatusBar style={intro || palette.isDark ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: palette.card },
@@ -49,6 +57,7 @@ function RootNavigator() {
           options={{ title: t("mobile.f0_title") }}
         />
       </Stack>
+      {intro && <Intro ready={ready} short={!!state.live} onDone={endIntro} />}
     </>
   );
 }
