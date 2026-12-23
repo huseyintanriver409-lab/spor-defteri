@@ -3,9 +3,11 @@
    yedek içe aktarmada değişir: o zaman anlık görüntü çağrı anında alınır, eski nesnenin bekleyen
    yazımları atlanır (yenisinin üstüne yazmasınlar). */
 import { takeSnapshot, type Snapshot, type State } from "@spor-defteri/core/schema";
-import { loadAppState, saveAppState, type KeyValueStore } from "@spor-defteri/core/storage";
+import { loadAppState, saveAppState, STORAGE_KEY, type KeyValueStore } from "@spor-defteri/core/storage";
 import { loadDevice, SYNC_KEY } from "../cloud/device";
 import { applyBackupImport, type BackupImportResult } from "./f1Actions";
+
+export const UNREADABLE_KEY = STORAGE_KEY + ".okunamadi";
 
 export function createStatePersistence(storage: KeyValueStore, initial: State, publish: (state: State) => void) {
   let state = initial;
@@ -18,6 +20,12 @@ export function createStatePersistence(storage: KeyValueStore, initial: State, p
   // Açılış yüklemesi başarısızsa sonraki kayıtlar silmez: eldeki state gerçek veri değil, oturum boyunca
   // eşitlenmez. Yalnız kullanıcının geçerli bir yedekle "Değiştir"i kaldırır.
   let loadFailure: { error: unknown } | null = null;
+
+  // Okunamayan ham veri sonraki kayıtla ezilmeden ayrı anahtara kopyalanır (elle kurtarılabilsin)
+  async function keepUnreadable() {
+    const raw = await storage.get(STORAGE_KEY);
+    if (raw) await storage.set(UNREADABLE_KEY, raw);
+  }
 
   // Uygulama verisi okunamadı: sonraki başarılı eşitleme ilk eşitleme sayılsın (bulut ayarları kazanır),
   // yoksa neredeyse boş ayarlar daha yeni görünüp Drive'daki planı ezer. Hesap ve tercihler kalır.
@@ -56,6 +64,7 @@ export function createStatePersistence(storage: KeyValueStore, initial: State, p
         return state;
       }, async error => {
         loadFailure = { error };
+        try { await keepUnreadable(); } catch { /* asıl yükleme hatası korunur */ }
         try { await forgetLastSync(); } catch { /* asıl yükleme hatası korunur */ }
         throw error;
       });

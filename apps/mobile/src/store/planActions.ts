@@ -126,7 +126,7 @@ export function nextPlan(state: State, action: PlanAction, now: number): Plan {
       const from = ymd(today);
       if (action.to >= from && action.to !== action.date && !trainedDays(state).has(action.to) && upcomingPlan(state, from)
         .some(row => row.origin === action.origin && row.date === action.date && !row.done)) {
-        movePlanDay(plan, action.origin, action.to, now);
+        movePlanDay(plan, action.origin, action.to, now, state.deviceId);
       }
       return plan;
     }

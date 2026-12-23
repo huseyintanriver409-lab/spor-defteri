@@ -20,6 +20,11 @@ export interface NotitaInput {
   archive: NotitaArchive; plan: Plan; programs: Program[]; now: number;
   sessions: { date: string; prog?: string | null; end?: number | null }[];
   entries?: { date: string; sets?: unknown[] }[];
+  // Bu cihazın son eşitlemede gördüğü not tarihleri (asıl gün → tarih). Tarihi aynı kalan not Notita'da
+  // taşınmamıştır: yalnız metni düzenlendi diye bu cihazda (device) yapılan ve henüz yazılmamış kaydırma
+  // geri alınmaz. Başka cihazın kaydırması Notita'ya yazılmış olabilir: orada damgalar karşılaştırılır.
+  seen?: Record<string, string>;
+  device?: string;
 }
 type Moves = NonNullable<Plan["moves"]>;
 export interface NotitaResult {
@@ -48,6 +53,28 @@ function movedEnd(n: Note, date: string): unknown {
   d.setDate(d.getDate() + daysBetween(n.date, end));
   const next = ymd(d);
   return valid(next) && next;
+}
+
+// Notita reminderAt ve tickFields ile aynı: gün değişince göreli hatırlatma yeniden kurulur, tiklenince susar.
+// Elle verilen kesin hatırlatma saati gün değişse de kalır (Notita da kaydırmaz).
+function reminder(n: Note, date: string, done: boolean, now: number): Pick<Note, "remindAt" | "remindDone"> | {} {
+  const before = n.remindBefore;
+  if (before == null) return done && n.remindAt ? { remindDone: true } : {};
+  if (!Number.isInteger(before) || (before as number) < -1440 || (before as number) > 40320) return {};
+  const start = (n.event as { start?: unknown } | null)?.start;
+  const at = new Date(date + "T" + (typeof start === "string" && /^\d\d:\d\d$/.test(start) ? start : "00:00"));
+  if (!n.event && (before as number) < 0) at.setMinutes(-(before as number));
+  else at.setTime(+at - (before as number) * 60000);
+  const remindAt = !done && +at >= now
+    ? ymd(at) + "T" + String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0") : null;
+  return { remindAt, remindDone: !remindAt };
+}
+
+// Notların şimdiki tarihleri (NotitaInput.seen)
+export function notitaDates(archive: NotitaArchive) {
+  const out: Record<string, string> = {};
+  for (const n of archive.notes) if (ours(n) && !ticked(n) && valid(n.date)) out[originOf(n.id)!] = n.date;
+  return out;
 }
 
 // Satır sonunu da kullanıcıya bırak. İşaret kaldırıldıysa metnin tamamını koru.
@@ -131,6 +158,7 @@ function schedule(input: NotitaInput) {
     if (!ours(n) || ticked(n) || (valid(n.date) && movedEnd(n, n.date) === false)) { locked.add(origin); continue; }
     const at = Date.parse(n.updatedAt), p = program(origin);
     if (valid(n.date) && p && n.date !== targetOf(plan, origin)
+        && !(input.device && plan.moves[origin]?.by === input.device && n.date === input.seen?.[origin])
         && at > (plan.moves[origin]?.at ?? -Infinity) && !doneAlready(origin, p)) {
       movePlanDay(plan, origin, n.date, Math.min(at, now));
     }
@@ -165,10 +193,34 @@ function schedule(input: NotitaInput) {
       planOccurrences(plan, programs, date, date), sessions.get(date) ?? [], sets));
     return completed.get(date)!.has(origin);
   }
-  return { plan, program, since, finished, upcoming: planOccurrences(plan, programs, today, until) };
+  // Plandan çıkmış bir günün notu: o gün plandaki antrenmanlara sayılmayan, bu nota uyan bir antrenman varsa
+  // yapılmıştır. Programı bilinen seans yalnız kendi başlığını tikler; silinmiş/gizli program ve seanssız set uyar.
+  const claimed = new Map<string, number>();
+  function orphanDone(n: Note) {
+    const date = n.date!;
+    if (date > today) return false;
+    const day = sessions.get(date) ?? [];
+    const list = planOccurrences(plan, programs, date, date);
+    const inPlan = completion(list, day, sets);
+    // Daha önce tiklenmiş, plana sayılmayan notlar da o günün antrenmanını kullanmıştır.
+    if (!claimed.has(date)) claimed.set(date, archive.notes.filter(x =>
+      ours(x) && ticked(x) && x.date === date && !inPlan.has(originOf(x.id)!)).length);
+    const used = claimed.get(date)!;
+    if ((day.length || (sets.has(date) ? 1 : 0)) <= inPlan.size + used) return false;
+    const fits = !day.length || day.some(s => {
+      if (list.some(o => o.p.id === s.prog && inPlan.has(o.origin))) return false;
+      const p = byId.get(s.prog ?? "");
+      return !p || LANGS.some(l => titleIn(p, l) === n.title);
+    });
+    if (!fits) return false;
+    claimed.set(date, used + 1);
+    return true;
+  }
+  return { plan, program, since, finished, orphanDone, upcoming: planOccurrences(plan, programs, today, until) };
 }
 
-function reconcile(archive: NotitaArchive, now: number, work?: ReturnType<typeof schedule>): NotitaResult {
+// clear: bağlantı kapanıyor; yeni not yazılmaz, yapılmamışlar silinir, yapılmış ama tiklenmemişler tiklenir
+function reconcile(archive: NotitaArchive, now: number, work?: ReturnType<typeof schedule>, clear = !work): NotitaResult {
   const stats = { created: 0, updated: 0, deleted: 0, ticked: 0 };
   const notes: Note[] = [];
   const marks = new Map(archive.deleted.filter(m => m.store === "notes").map(m => [m.id, m]));
@@ -183,13 +235,19 @@ function reconcile(archive: NotitaArchive, now: number, work?: ReturnType<typeof
     const p = work?.program(origin);
     const date = work ? targetOf(work.plan, origin) : origin;
     const done = !!p && !!work?.finished(origin, date);
-    if ((!work || !p || date < work.since) && !done && removable(n)) {
+    if (!p && valid(n.date) && movedEnd(n, n.date) !== false && work?.orphanDone(n)) {
+      notes.push({ ...n, task: [n.date], ...reminder(n, n.date, true, now), updatedAt: stamp(now, n.updatedAt) });
+      stats.updated++;
+      stats.ticked++;
+      continue;
+    }
+    if ((clear || !p || date < work!.since) && !done && removable(n)) {
       deleted.push({ store: "notes", id: n.id, deletedAt: stamp(now, n.updatedAt), by: "reptrack" });
       stats.deleted++;
       continue;
     }
     const endDate = movedEnd(n, date);
-    if (!p || endDate === false) { notes.push(n); continue; }
+    if (!p || endDate === false || (clear && !done)) { notes.push(n); continue; }
     const content = fields(p), suffix = tail(n.text);
     // Başka dildeki cihazın yazdığı aynı başlık korunur; yoksa iki cihaz sürekli yeniden yazar.
     const title = LANGS.some(l => titleIn(p, l) === n.title) ? n.title : content.title;
@@ -200,14 +258,14 @@ function reconcile(archive: NotitaArchive, now: number, work?: ReturnType<typeof
       continue;
     }
     notes.push({ ...n, date, ...(n.endDate != null && { endDate: endDate as string }), title, text, task,
-      updatedAt: stamp(now, n.updatedAt) });
+      ...((done || n.date !== date) && reminder(n, date, done, now)), updatedAt: stamp(now, n.updatedAt) });
     stats.updated++;
     if (done) stats.ticked++;
   }
   const ids = new Set(archive.notes.map(n => n.id));
   const group = latest?.groupId;
   const groupId = group && archive.groups.some(g => g.id === group) ? group : null;
-  for (const { origin, date, p } of work?.upcoming ?? []) {
+  for (const { origin, date, p } of clear ? [] : work!.upcoming) {
     const id = idOf(origin), mark = marks.get(id);
     if (ids.has(id) || (mark && mark.by !== "reptrack")) continue;
     if (mark) restored.add(id);
@@ -227,8 +285,8 @@ export function syncNotita(input: NotitaInput): NotitaResult {
   return reconcile(input.archive, input.now, schedule(input));
 }
 
-export function clearNotita(archive: NotitaArchive, now: number): NotitaResult {
-  return reconcile(archive, now);
+export function clearNotita(archive: NotitaArchive, now: number, input?: Omit<NotitaInput, "archive" | "now">): NotitaResult {
+  return reconcile(archive, now, input && schedule({ ...input, archive, now }), true);
 }
 
 export class NotitaSafetyError extends Error {}
@@ -238,9 +296,18 @@ function check(ok: unknown): asserts ok {
 const iso = (s: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)
   && Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
 
-function protectedFields({ title, date, task, updatedAt, text, endDate, ...rest }: Note) {
+function protectedFields({ title, date, task, updatedAt, text, endDate, remindAt, remindDone, ...rest }: Note) {
   const suffix = tail(text);
   return { rest, suffix, unmarked: suffix === null ? text : null };
+}
+
+// Hatırlatma yalnız gün değişince ya da tiklenince, yukarıdaki kurala göre değişebilir.
+function reminderSafe(n: Note, u: Note) {
+  if (same([n.remindAt, n.remindDone], [u.remindAt, u.remindDone])) return true;
+  if (n.date === u.date && same(n.task, u.task)) return false;
+  if (n.remindBefore == null) return same(n.remindAt, u.remindAt) && u.remindDone === true && ticked(u);
+  return u.remindDone === !u.remindAt && (u.remindAt === null || (typeof u.remindAt === "string" && !ticked(u)
+    && valid(u.remindAt.slice(0, 10)) && /^T([01]\d|2[0-3]):[0-5]\d$/.test(u.remindAt.slice(10))));
 }
 
 // Ham okuma ile yazılacak JSON'u karşılaştır. Silme ve geri alma karşılıklı iz gerektirir.
@@ -270,7 +337,7 @@ export function assertNotitaSafe(before: NotitaArchive, after: NotitaArchive): v
       const m = newMarks.get(n.id);
       check(removable(n) && !oldMarks.has(n.id) && m && Date.parse(m.deletedAt) > Date.parse(n.updatedAt));
     } else if (!same(n, updated)) {
-      check(ours(n) && !ticked(n) && !oldMarks.has(n.id) && same(protectedFields(n), protectedFields(updated)));
+      check(ours(n) && !ticked(n) && !oldMarks.has(n.id) && same(protectedFields(n), protectedFields(updated)) && reminderSafe(n, updated));
       check(Date.parse(updated.updatedAt) > Date.parse(n.updatedAt));
       // Bitiş yalnız tarihle birlikte, tam aynı gün farkıyla kayabilir.
       check(same(updated.endDate, movedEnd(n, updated.date as string)));

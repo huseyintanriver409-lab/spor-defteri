@@ -6,7 +6,7 @@ import {
 } from "@spor-defteri/core/calendar";
 import { ymd } from "@spor-defteri/core/dates";
 import { t } from "@spor-defteri/core/i18n";
-import { clearNotita, syncNotita, type NotitaArchive } from "@spor-defteri/core/notita";
+import { clearNotita, notitaDates, syncNotita, type NotitaArchive } from "@spor-defteri/core/notita";
 import { pruneMoves, type Plan } from "@spor-defteri/core/plan";
 import { mergeStates, type State } from "@spor-defteri/core/schema";
 import { validateImportPayload } from "@spor-defteri/core/storage";
@@ -125,8 +125,8 @@ function settledEntries(state: State) {
   const day = (state.live as { date?: string } | null)?.date;
   return day ? state.entries.filter(e => e.date !== day) : state.entries;
 }
-const notitaInput = (state: State, archive: NotitaArchive, now: number) => ({
-  archive, now, plan: state.plan as Plan, programs: visiblePrograms(state) as any,
+const notitaInput = (state: State, archive: NotitaArchive, now: number, seen: NotitaDevice["dates"]) => ({
+  archive, now, seen, device: state.deviceId, plan: state.plan as Plan, programs: visiblePrograms(state) as any,
   sessions: state.sessions as any, entries: settledEntries(state) as any,
 });
 
@@ -311,12 +311,13 @@ export function createSyncEngine(deps: EngineDeps) {
     const binds = !!bind && bind.seq === notitaSeq && bind.account === start.account?.id;
     if (!start.last || !(binds || start.notita.on || start.notita.pendingOff)) return;
     const clearing = !binds && !start.notita.on;
+    const dates = start.notita.dates;
     reset(run);
     const client = notitaClient(run.token, store.getState().deviceId, fetcher(run));
     const sync = async (archive: NotitaArchive) => {
       await flush(run);
       const state = store.getState(), at = now();
-      const result = syncNotita(notitaInput(state, archive, at));
+      const result = syncNotita(notitaInput(state, archive, at, dates));
       // eski kaydırmalar yalnız burada budanır; budanmış hal aynıysa yazılmaz
       const moves = pruneMoves({ ...(state.plan as Plan), moves: result.moves }, ymd(new Date(at))).moves ?? {};
       const moved = !sameMoves(moves, state.plan.moves);
@@ -325,23 +326,29 @@ export function createSyncEngine(deps: EngineDeps) {
       if (moved || result.changed) await commit(run);
       return result;
     };
-    const clear = (archive: NotitaArchive) => { check(run); return clearNotita(archive, now()); };
+    const clear = async (archive: NotitaArchive) => {
+      await flush(run);
+      const at = now();
+      return clearNotita(archive, at, notitaInput(store.getState(), archive, at, dates));
+    };
     // bağlamada yazacak bir şey çıkmadıysa bağlama öncesi hal ilk yazımda yedeklenir
     let saved = false;
     try {
-      await client.run(clearing ? clear : sync, async raw => {
+      const { archive } = await client.run(clearing ? clear : sync, async raw => {
         const n = device().notita;
         await deps.backup(raw, binds || n.preBind ? "bind" : n.backedUp ? "latest" : "first");
         saved = true;
-        if (n.preBind) patchNotita({ preBind: undefined });
+        // yazma yanıtsız kalırsa hangi tarihlerin yazıldığı bilinmez: görülenler ancak başarıyla yeniden kurulur
+        patchNotita({ preBind: undefined, dates: undefined });
       });
       check(run);
-      if (clearing) patchNotita({ pendingOff: false });
+      const seen = notitaDates(archive);
+      if (clearing) patchNotita({ pendingOff: false, dates: undefined });
       // bağlarken araya kapatma girdiyse açılmaz; bekleyen temizlik sıradaki koşuda
       else if (binds && bind!.seq === notitaSeq) {
-        patchNotita({ on: true, pendingOff: false, backedUp: true, preBind: saved ? undefined : true, last: now() });
+        patchNotita({ on: true, pendingOff: false, backedUp: true, preBind: saved ? undefined : true, last: now(), dates: seen });
       }
-      else patchNotita({ last: now() });
+      else patchNotita({ last: now(), dates: seen });
     } catch (e) {
       check(run);
       if (clearing && e instanceof NotitaError && e.code === "missing") patchNotita({ pendingOff: false });
@@ -385,6 +392,19 @@ export function createSyncEngine(deps: EngineDeps) {
       const before = { plan: gcal.planSig, task: gcal.taskSig };
       const prior = JSON.parse(JSON.stringify(gcal));
       const request = fetcher(run);
+      // Google'da açılan takvimin/listenin kimliği hemen kaydedilir: uygulama yazım bitmeden kapanırsa
+      // sonraki koşu ikincisini açmasın
+      const saveId = async (key: (typeof CALENDAR_IDS)[number], id: string) => {
+        gcal[key] = id;
+        keepCalendar(gcal, prior);
+        if (!stale(run)) {
+          const latest = store.getState();
+          if (latest !== state) carryCalendar(state, latest, prior);
+          await commit(run);
+        }
+        return id;
+      };
+      const calendar = calendarClient(run.token, request), tasks = tasksClient(run.token, request);
       let failed = false;
       // kapatırken silinemeyen kaldıysa imza geri konur: sonraki koşuda yeniden denenir
       const retryDelete = () => {
@@ -394,9 +414,10 @@ export function createSyncEngine(deps: EngineDeps) {
       };
       try {
         await runCalendar({ ...state, programs: visiblePrograms(state), entries: settledEntries(state) } as unknown as CalendarState,
-          calendarClient(run.token, request),
+          { ...calendar, createCalendar: async (...a) => saveId("id", await calendar.createCalendar(...a)) },
           { describeProgram, describeSession: s => describeSession(state, s), timeZone: timeZone(), now: now() },
-          taskPlan(gcal) || gcal.taskSig ? tasksClient(run.token, request) : undefined);
+          taskPlan(gcal) || gcal.taskSig
+            ? { ...tasks, createList: async title => saveId("taskList", await tasks.createList(title)) } : undefined);
       } finally {
         failed = !!lastCalendarSyncError;
         keepCalendar(gcal, prior);
@@ -605,7 +626,7 @@ export function createSyncEngine(deps: EngineDeps) {
           const client = notitaClient(run.token, store.getState().deviceId, fetcher(run));
           const result = await client.rehearse(async archive => {
             await flush(run);
-            return syncNotita(notitaInput(store.getState(), archive, now()));
+            return syncNotita(notitaInput(store.getState(), archive, now(), device().notita.dates));
           }, raw => deps.backup(raw, device().notita.backedUp ? "latest" : "first"));
           check(run);
           // hazırlık sürerken kapatıldıysa onaya sunulmaz

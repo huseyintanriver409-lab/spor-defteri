@@ -13,7 +13,8 @@ export interface PlanDay { prog: string; time?: string }
 export interface Plan {
   days: Record<string, PlanDay>; dur: number; remind: number; until?: string;
   mode?: "fixed" | "rot"; rot?: string[]; anchor?: string; shift?: number;
-  moves?: Record<string, { to: string; at: number }>;
+  // by: kaydırmayı uygulamada yapan cihaz (Notita'dan gelende yok)
+  moves?: Record<string, { to: string; at: number; by?: string }>;
 }
 
 // pazartesiden başlayan gün kodları ve JS gün numaraları
@@ -57,9 +58,9 @@ export const untilOf = (plan: Plan) =>
   typeof plan.until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(plan.until) ? plan.until : "";
 
 // Geri alırken de damga kalır; eski bir not kaydırmayı yeniden uygulamasın.
-export function movePlanDay(plan: Plan, origin: string, to: string, at: number) {
+export function movePlanDay(plan: Plan, origin: string, to: string, at: number, by?: string) {
   if (!validDate(origin) || !validDate(to) || !Number.isFinite(at)) return plan;
-  plan.moves = { ...movesOf(plan), [origin]: { to, at } };
+  plan.moves = { ...movesOf(plan), [origin]: { to, at, ...(by && { by }) } };
   return plan;
 }
 
@@ -76,6 +77,28 @@ export function pruneMoves(plan: Plan, today: string | Date) {
   }
   plan.moves = kept;
   return plan;
+}
+
+// Kaydırmanın dayandığı şablon: gün → program ve sıra. Saat, süre ve bitiş tarihi kaydırmayı geçersiz kılmaz.
+const templateOf = (plan: Plan) => JSON.stringify([WEEK_CODES.map(([code]) => plan.days?.[code] && (isRot(plan) ? 1 : plan.days[code].prog)),
+  ...(isRot(plan) ? [plan.rot, plan.anchor || "", plan.shift || 0] : [])]);
+
+// Ayarlar bütün olarak son yazanın olur; aynı şablondaki kaydırmalar ise tek tek birleşir (yeni damga kazanır).
+// Şablon değiştiyse eskisine ait kaydırmalar taşınmaz; loser yoksa yalnız winner düzenlenir. Sonuç her cihazda
+// aynı olmalı: budama sınırı (now) saatten değil veriden gelir, sıralıdır, boş kayıt hiç yazılmaz.
+// Değişen bir şey yoksa winner'ın kendisi döner.
+export function mergeMoves(winner: Plan, loser: Plan | null, now: number): Plan {
+  const other = loser && templateOf(winner) === templateOf(loser) ? loser : null;
+  const all: NonNullable<Plan["moves"]> = {};
+  for (const origin of [...new Set([...Object.keys(movesOf(winner) ?? {}), ...Object.keys((other && movesOf(other)) ?? {})])].sort()) {
+    const a = moveOf(winner, origin), b = other ? moveOf(other, origin) : undefined;
+    if (!a && !b) continue;
+    all[origin] = !a || (b && (b.at > a.at || (b.at === a.at && b.to > a.to))) ? b! : a;
+  }
+  const moves = pruneMoves({ ...winner, moves: all }, new Date(now)).moves!;
+  const { moves: before, ...rest } = winner;
+  if (!Object.keys(moves).length) return before === undefined ? winner : rest;
+  return JSON.stringify(moves) === JSON.stringify(before) ? winner : { ...winner, moves };
 }
 
 // İmza ve takvim aynı geçerli kaydırmaları görür. Eşit hedeflerde asıl tarih sırası sabit.

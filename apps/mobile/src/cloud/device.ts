@@ -6,6 +6,8 @@ export interface NotitaDevice {
   on: boolean; last: number; pendingOff: boolean; backedUp: boolean;
   // bağlandı ama henüz yazılmadı: ilk yazımın yedeği kalıcı olur
   preBind?: boolean;
+  // son eşitlemede görülen not tarihleri (core/notita.ts seen)
+  dates?: Record<string, string>;
 }
 export interface SyncDevice {
   on: boolean; last: number; account: GoogleAccount | null; calLast: number; notita: NotitaDevice;

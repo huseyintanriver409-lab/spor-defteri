@@ -367,7 +367,8 @@ describe("Notita", () => {
     expect(h.mainWrites()).toHaveLength(1);
     expect(h.g.get(nj).notes).toHaveLength(5);
     expect(h.backups.at(-1)).toEqual({ kind: "bind", raw });
-    expect(h.device().notita).toEqual({ on: true, last: NOW, pendingOff: false, backedUp: true });
+    expect(h.device().notita).toEqual({ on: true, last: NOW, pendingOff: false, backedUp: true,
+      dates: expect.objectContaining({ [today]: today }) });
     await h.engine.syncNow();
     expect(h.mainWrites()).toHaveLength(1);
   });
@@ -395,7 +396,7 @@ describe("Notita", () => {
     await h.bind();
     h.user(s => { s.plan = { ...s.plan, moves: { "2026-09-02": { to: "2026-09-03", at: 1 } } }; });
     await h.engine.syncNow();
-    expect(h.state().plan.moves).toEqual({});
+    expect(h.state().plan.moves ?? {}).toEqual({});
     h.g.log.length = 0;
     await h.engine.syncNow();
     expect(h.g.writes()).toEqual([]);
@@ -1135,5 +1136,47 @@ describe("bozuk yerel depo", () => {
     expect(g.net.writes().filter(l => l.startsWith("DELETE"))).toEqual([]);
     expect([...g.net.events.keys()]).toEqual(events);
     expect(again.h.device()).toMatchObject({ on: true, last: NOW, account: device.account, notita: { on: true } });
+  });
+});
+
+describe("küçük açıklar", () => {
+  it("yeni takvim ve liste kimliği etkinlikler yazılmadan önce kaydedilir", async () => {
+    for (const mode of ["event", "task"]) {
+      const start = local();
+      start.gcal = { ...start.gcal, mode };
+      const h = harness(start);
+      h.auth.granted.add(CAL_SCOPE).add(TASKS_SCOPE);
+      await h.connect();
+      const seen: string[] = [];
+      h.g.hook = k => {
+        if (k.startsWith("PUT cal ") || (k.startsWith("POST tasks") && k.endsWith("/tasks")))
+          seen.push(mode === "task" ? h.saved().gcal.taskList : h.saved().gcal.id);
+      };
+      await h.engine.setCalendar(true);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(new Set(seen)).toEqual(new Set([mode === "task" ? "LIST" : "CAL"]));
+    }
+  });
+
+  it("uygulamada taşınan gün, Notita'da metin düzenlense de kalır", async () => {
+    const h = harness();
+    await h.bind();
+    h.user(s => { s.plan = { ...s.plan, moves: { [today]: { to: "2026-12-26", at: NOW, by: "phone" } } }; });
+    const file = h.g.file(nj)!, a = JSON.parse(file.raw);
+    const note = a.notes.find((n: any) => n.id === "reptrack-" + today);
+    Object.assign(note, { text: note.text + "\nsu al", updatedAt: new Date(NOW + 5000).toISOString() });
+    file.raw = JSON.stringify(a); file.version++;
+    await h.engine.syncNow();
+    expect(h.state().plan.moves![today].to).toBe("2026-12-26");
+    expect(h.g.get(nj).notes.find((n: any) => n.id === "reptrack-" + today))
+      .toMatchObject({ date: "2026-12-26", text: expect.stringContaining("su al") });
+  });
+
+  it("kapatırken yapılmış antrenmanın notu silinmez, tiklenir", async () => {
+    const h = harness();
+    await h.bind();
+    h.user(s => { s.sessions.push({ id: "s", date: today, start: NOW - 5000, end: NOW, prog: "a" } as any); });
+    await h.engine.disableNotita();
+    expect(h.g.get(nj).notes.map((n: any) => n.task)).toEqual([[today]]);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULTS, type State } from "@spor-defteri/core/schema";
 import { STORAGE_KEY } from "@spor-defteri/core/storage";
-import { createStatePersistence } from "../apps/mobile/src/store/persistence.ts";
+import { createStatePersistence, UNREADABLE_KEY } from "../apps/mobile/src/store/persistence.ts";
 
 const entry = (id: string) => ({ id, date: "2026-12-23", ex: "Deadlift", sets: [{ w: 1, r: 1 }] });
 
@@ -117,7 +117,8 @@ describe("kayıt zinciri", () => {
       { get: k => k === STORAGE_KEY ? "{bozuk" : null, set: k => { writes.push(k); }, remove: () => {} },
       DEFAULTS(), () => {});
     await expect(store.load()).rejects.toThrow();
-    expect(writes).toEqual([]);
+    // yalnız okunamayan ham verinin kopyası
+    expect(writes).toEqual([UNREADABLE_KEY]);
   });
 
   it("epoch yalnız yedekten Değiştir ile artar", async () => {
@@ -131,5 +132,15 @@ describe("kayıt zinciri", () => {
     expect(store.epoch()).toBe(0);
     store.importBackup(raw, "replace");
     expect(store.epoch()).toBe(1);
+  });
+
+  it("okunamayan veri sonraki kayıtla kaybolmaz", async () => {
+    const kv = new Map([[STORAGE_KEY, "{bozuk"]]);
+    const store = createStatePersistence({ get: k => kv.get(k) ?? null, set: (k, v) => { kv.set(k, v); },
+      remove: k => { kv.delete(k); } }, DEFAULTS(), () => {});
+    await expect(store.load()).rejects.toThrow();
+    await store.commit();
+    expect(kv.get(STORAGE_KEY)).not.toBe("{bozuk");
+    expect(kv.get(UNREADABLE_KEY)).toBe("{bozuk");
   });
 });

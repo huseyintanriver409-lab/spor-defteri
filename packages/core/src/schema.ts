@@ -8,6 +8,7 @@ import { bodyModel } from "./body-model.ts";
    - Ayarlar tek parça olarak "settingsU" zamanıyla tutulur (son yazan kazanır).
    Bu dosya tarayıcıya ve global duruma bağımlı değildir; birim testleri tests/schema.test.ts içinde. */
 
+import { mergeMoves } from "./plan.ts";
 import { migrateExNames } from "./renames.ts";
 
 // Runtime-only presence marker: a defaulted [] is not an older client's explicit clear.
@@ -174,6 +175,11 @@ export function mergeStates(local: State, remoteRaw: any): { state: State; stats
     }
   }
   if ((remote.settingsU || 0) <= (local.settingsU || 0) && !hasEquipment(local.prefs) && hasEquipment(remote.prefs)) out.prefs = { ...out.prefs, equip: remote.prefs.equip };
+  // Kaydırılan antrenman günleri başka bir ayar değişikliğiyle kaybolmasın. settingsU 0: ilk eşitleme, plan buluttan.
+  const loser = (remote.settingsU || 0) > (local.settingsU || 0) ? local : remote;
+  const plan = mergeMoves(out.plan, loser.settingsU ? loser.plan : null, out.settingsU);
+  // damga ilerler: aynı damgayla iki cihaz (ve kaydırmayı bilmeyen eski sürüm) kendi halini geri yüklemesin
+  if (plan !== out.plan) { out.plan = plan; out.settingsU++; }
   // Assignment clocks are independent of unrelated settings; old clients have no vote.
   out.exMuscles = Object.create(null); out.exMusclesU = Object.create(null);
   for (const k of new Set([...Object.keys(local.exMuscles || {}), ...Object.keys(remote.exMuscles || {}), ...Object.keys(local.exMusclesU || {}), ...Object.keys(remote.exMusclesU || {})])) {
