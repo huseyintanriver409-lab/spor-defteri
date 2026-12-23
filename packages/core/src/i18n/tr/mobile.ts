@@ -1,4 +1,12 @@
 export default {
+  plan_upcoming: "Sıradaki 14 gün",
+  plan_empty: "Bu aralıkta antrenman yok.",
+  plan_origin: "Asıl gün {date}",
+  plan_move: "Başka güne taşı",
+  plan_restore: "Asıl gününe döndür",
+  plan_done: "Tamamlandı",
+  plan_hour: "Saat",
+  plan_minute: "Dakika",
   confirm_del_set: "{ex} · {n}. set silinsin mi?",
   live_workout: "Canlı antrenman",
   resume_workout: "Devam eden antrenmana dön",

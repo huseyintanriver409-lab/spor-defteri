@@ -372,6 +372,39 @@ function fakeTasks() {
 const taskState = (over: Partial<CalendarState["gcal"]> = {}, sessions: Session[] = []): CalendarState =>
   ({ gcal: { log: false, plan: true, id: "", planSig: "", mode: "task", taskList: "", taskSig: "", ...over }, plan: plan(), programs: progs, sessions });
 
+it("çakışan programlar tek etkinlik ve tek görevde iki hareketle görünür", async () => {
+  const st = calState({ plan: true });
+  st.programs = [...progs, { id: "combined:2026-11-02", name: "Başka", items: [] }];
+  st.plan.until = "2026-11-05";
+  st.plan.moves = { "2026-11-05": { to: "2026-11-02", at: NOW } };
+  const before = structuredClone({ programs: st.programs, plan: st.plan });
+  const h = { ...helpers, describeProgram: (p: CalendarState["programs"][number]) =>
+    p.items.map(i => `• ${i.ex} — ${i.sets} × ${i.reps}`).join("\n") + "\n\nSpor Defteri" };
+  const days = plannedDates(st.plan, st.programs, new Date(NOW));
+  expect(days).toHaveLength(1);
+  expect(st.programs.some(p => p.id === days[0].p.id)).toBe(false);
+  expect(days[0].p.items[0]).not.toBe(progs[0].items[0]);
+  const title = "Antrenman: Push + Pull";
+  const details = "• Bench Press (Barbell) — 3 × 6-8\n• Barbell Row — 3 × 8\n\nSpor Defteri";
+  const cal = fakeCalendar(), tc = fakeTasks();
+  await runCalendar(st, cal, h);
+  expect([...cal.cals[st.gcal.id].values()]).toEqual([expect.objectContaining({
+    summary: title, description: details, start: { dateTime: "2026-11-02T18:30:00", timeZone: h.timeZone },
+  })]);
+  st.gcal.mode = "task";
+  await runCalendar(st, cal, h, tc);
+  await runCalendar(st, cal, h, tc);
+  expect(tc.lists[st.gcal.taskList!]).toEqual([expect.objectContaining({
+    title, notes: details + "\n[spor-defteri]", due: "2026-11-02T00:00:00.000Z",
+  })]);
+  const done = { ...taskState(), plan: st.plan, entries: [{ date: "2026-11-02", sets: [{}] }] };
+  await runCalendar(done, cal, { ...h, now: NOW + 24 * H }, tc);
+  expect(tc.lists[done.gcal.taskList!]).toEqual([expect.objectContaining({
+    title, notes: details + "\n[spor-defteri]", status: "completed",
+  })]);
+  expect({ programs: st.programs, plan: st.plan }).toEqual(before);
+});
+
 describe("görev modu", () => {
   it("plan kurulmadan önce yapılmış antrenman tamamlanmış görev olarak eklenir; ikinci kez eklenmez", async () => {
     // 30 Ekim cuma: oturumu yok, yalnız kayıt var (elle ya da Claude'la girilmiş); 1 Eylül 30 günden eski

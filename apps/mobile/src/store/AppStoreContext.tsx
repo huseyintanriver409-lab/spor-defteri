@@ -21,13 +21,12 @@ import {
 } from "@spor-defteri/core/i18n";
 import {
   DEFAULTS,
-  takeSnapshot,
-  type Snapshot,
   type Stamped,
   type State,
 } from "@spor-defteri/core/schema";
-import { loadAppState, saveAppState } from "@spor-defteri/core/storage";
 import { cloneForReact } from "./cloneForReact";
+import { createStatePersistence } from "./persistence";
+import type { StoreBridge } from "../cloud/engine";
 import { getPalette, type Palette, type ThemeMode } from "../theme";
 import {
   clearRestTimer,
@@ -47,7 +46,6 @@ import {
 import {
   addExerciseToLive,
   addManualSet,
-  applyBackupImport,
   applyStaleCheck,
   buildBackupPayload,
   completeLiveSet,
@@ -129,6 +127,7 @@ export interface RestValue {
 const AppStoreContext = createContext<AppStoreValue | null>(null);
 const PaletteContext = createContext<Palette | null>(null);
 const RestContext = createContext<RestValue | null>(null);
+const StoreBridgeContext = createContext<StoreBridge | null>(null);
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
@@ -146,32 +145,24 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const restEndMsRef = useRef<number | null>(null);
   const restDurationRef = useRef<number>(0);
 
-  const stateRef = useRef<State>(appState);
-  const snapshotRef = useRef<Snapshot | null>(null);
-  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  // Kayıt zinciri React dışında (persistence.ts): senkron motoru da aynı zinciri kullanır
+  const [persistence] = useState(() =>
+    createStatePersistence(mmkvStore, appState, next => setAppState(cloneForReact(next))));
+  const stateRef = useMemo(() => ({
+    get current() { return persistence.getState(); },
+  }), [persistence]);
 
-  const persistState = useCallback((next: State, resetSnapshot = false) => {
-    stateRef.current = next;
-    setAppState(cloneForReact(next));
-    saveChainRef.current = saveChainRef.current
-      .then(async () => {
-        const baseSnap = resetSnapshot ? takeSnapshot(next) : snapshotRef.current;
-        const snap = await saveAppState(mmkvStore, next, baseSnap);
-        snapshotRef.current = snap;
-      })
-      .catch(() => {
-        // MMKV yazma hatası durumunda zinciri kırma
-      });
-  }, []);
+  const persistState = useCallback((next: State) => {
+    // MMKV yazma hatası zinciri kırmaz; hata motorun flush/commit'inde görünür
+    void persistence.persist(next);
+  }, [persistence]);
 
   // Açılışta MMKV'den yükle + kayıtlı dinlenme sayacını geri yükle
   useEffect(() => {
     let mounted = true;
-    loadAppState(mmkvStore)
-      .then(({ state, snapshot }) => {
+    persistence.load()
+      .then(state => {
         if (!mounted) return;
-        stateRef.current = state;
-        snapshotRef.current = snapshot;
         const stale = applyStaleCheck(state, Date.now());
         if (stale.resolved) {
           const oldRest = getSavedRestTimer();
@@ -212,7 +203,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       unsubLang();
     };
-  }, [persistState]);
+  }, [persistence, persistState]);
 
   const stopRest = useCallback(() => {
     const prevId = restNotifIdRef.current;
@@ -450,20 +441,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   const handleImportBackup = useCallback(
     (rawJson: string, mode: "merge" | "replace"): BackupImportResult => {
-      const res = applyBackupImport(
-        stateRef.current,
-        rawJson,
-        mode,
-        snapshotRef.current,
-        Date.now(),
-      );
-      if (res.ok) {
-        if (mode === "replace") stopRest();
-        persistState(res.state, true);
-      }
+      const res = persistence.importBackup(rawJson, mode);
+      if (res.ok && mode === "replace") stopRest();
       return res;
     },
-    [persistState, stopRest],
+    [persistence, stopRest],
   );
 
   const handleUpdateState = useCallback(
@@ -601,7 +583,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <PaletteContext.Provider value={palette}>
       <AppStoreContext.Provider value={value}>
-        <RestContext.Provider value={restValue}>{children}</RestContext.Provider>
+        <RestContext.Provider value={restValue}>
+          <StoreBridgeContext.Provider value={persistence}>{children}</StoreBridgeContext.Provider>
+        </RestContext.Provider>
       </AppStoreContext.Provider>
     </PaletteContext.Provider>
   );
@@ -627,6 +611,15 @@ export function useRest(): RestValue {
   const ctx = useContext(RestContext);
   if (!ctx) {
     throw new Error("useRest must be used inside AppStoreProvider");
+  }
+  return ctx;
+}
+
+/** Senkron motorunun köprüsü: değer sabittir, state değişince yeniden çizim doğurmaz. */
+export function useStoreBridge(): StoreBridge {
+  const ctx = useContext(StoreBridgeContext);
+  if (!ctx) {
+    throw new Error("useStoreBridge must be used inside AppStoreProvider");
   }
   return ctx;
 }

@@ -25,6 +25,7 @@ import {
   ListRow,
   SectionTitle,
 } from "../../src/components/ui";
+import { SyncCard } from "../../src/components/settings/SyncCard";
 import { radius, space, TOUCH, type ThemeMode } from "../../src/theme";
 
 const REST_OPTIONS = [60, 90, 120, 150, 180];
@@ -205,8 +206,10 @@ export default function SettingsScreen() {
         { paddingBottom: state.live ? 92 : 28 },
       ]}
     >
+      <SyncCard />
+
       {/* 1. JSON Yedekleme */}
-      <SectionTitle label={t("mobile.json_backup")} style={styles.firstSection} />
+      <SectionTitle label={t("mobile.json_backup")} />
       <Card style={styles.card}>
         <AppText variant="small" style={{ color: palette.textMuted }}>
           {t("mobile.backup_counts", {
@@ -447,7 +450,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm },
-  firstSection: { marginTop: space.sm },
   card: { gap: space.md },
   cardNoBottomGap: { paddingBottom: space.xs },
   btnRow: { flexDirection: "row", gap: space.sm },

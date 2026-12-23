@@ -8,6 +8,8 @@ import { programItems } from "@spor-defteri/core/program-data";
 import { AppText, Button, Card, IconButton } from "../../src/components/ui";
 import { Movements } from "../../src/components/programs/Movements";
 import { WeeklyMap } from "../../src/components/programs/WeeklyMap";
+import { WeeklyPlan } from "../../src/components/programs/WeeklyPlan";
+import { Choices } from "../../src/components/progress/Common";
 import { programsWithMap } from "../../src/components/programs/mapAvailability";
 import { useFocusedNow } from "../../src/components/progress/useFocusedNow";
 import { createExerciseMeta } from "../../src/store/exerciseMuscles";
@@ -24,6 +26,7 @@ export default function Programs() {
   const [allowEdit] = useState(() => createTapGuard());
   const [allowCopy] = useState(() => createTapGuard());
   const [openId, setOpenId] = useState<string | null>(null);
+  const [section, setSection] = useState<"programs" | "plan">("programs");
   const meta = useMemo(() => createExerciseMeta(state), [state]);
   const day = useFocusedNow("day");
   const mapIds = useMemo(() => programsWithMap(state, meta, new Date(day)), [state, meta, day]);
@@ -71,8 +74,13 @@ export default function Programs() {
   if (!ready) return null;
   return (
     <View style={{ flex: 1, paddingBottom: state.live ? 80 : 0 }}>
-      <FlatList
-        contentContainerStyle={{ padding: space.lg, flexGrow: 1 }}
+      <View style={{ paddingHorizontal: space.lg, paddingVertical: space.sm }}>
+        <Choices items={["programs", "plan"] as const} value={section}
+          label={id => t(id === "plan" ? "html.seg_plan" : "html.seg_programs")}
+          choose={id => { if (id === "plan") setUndo(null); setSection(id); }} />
+      </View>
+      {section === "plan" ? <WeeklyPlan day={day} add={add} /> : <FlatList
+        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg, flexGrow: 1 }}
         data={programs}
         keyExtractor={item => item.id}
         ListHeaderComponent={
@@ -120,7 +128,7 @@ export default function Programs() {
             {openId === id && <WeeklyMap week={week} />}
           </Card>
         )}
-      />
+      />}
       {undo && (
         <View style={{ backgroundColor: palette.cardAlt, flexDirection: "row", alignItems: "center", padding: space.sm }}>
           <AppText accessibilityLiveRegion="polite" numberOfLines={2} style={{ flex: 1 }}>

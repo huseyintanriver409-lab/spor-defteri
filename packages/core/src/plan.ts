@@ -13,6 +13,7 @@ export interface PlanDay { prog: string; time?: string }
 export interface Plan {
   days: Record<string, PlanDay>; dur: number; remind: number; until?: string;
   mode?: "fixed" | "rot"; rot?: string[]; anchor?: string; shift?: number;
+  moves?: Record<string, { to: string; at: number }>;
 }
 
 // pazartesiden başlayan gün kodları ve JS gün numaraları
@@ -34,6 +35,91 @@ export function progIdOn(plan: Plan, date: string): string | null {
   const weeks = Math.round((mondayOf(d).getTime() - anchor.getTime()) / (7 * 864e5));
   const n = weeks * codes.length + codes.indexOf(code) + (plan.shift || 0);
   return rot[((n % rot.length) + rot.length) % rot.length];
+}
+
+const validDate = (s: unknown): s is string =>
+  typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(parse(s)) === s;
+const movesOf = (plan: Plan) => plan.moves && typeof plan.moves === "object" && !Array.isArray(plan.moves)
+  ? plan.moves : undefined;
+
+function moveOf(plan: Plan, origin: string) {
+  const move = movesOf(plan)?.[origin];
+  return move && typeof move === "object" && validDate(origin) && validDate(move.to) && Number.isFinite(move.at)
+    ? move : undefined;
+}
+
+export function targetOf(plan: Plan, origin: string): string {
+  return moveOf(plan, origin)?.to ?? origin;
+}
+
+// Bitiş tarihi; biçimi bozuksa (eski veri, elle düzenleme) yok sayılır.
+export const untilOf = (plan: Plan) =>
+  typeof plan.until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(plan.until) ? plan.until : "";
+
+// Geri alırken de damga kalır; eski bir not kaydırmayı yeniden uygulamasın.
+export function movePlanDay(plan: Plan, origin: string, to: string, at: number) {
+  if (!validDate(origin) || !validDate(to) || !Number.isFinite(at)) return plan;
+  plan.moves = { ...movesOf(plan), [origin]: { to, at } };
+  return plan;
+}
+
+export function pruneMoves(plan: Plan, today: string | Date) {
+  const moves = movesOf(plan);
+  if (!moves || !validDate(typeof today === "string" ? today : ymd(today))) return plan;
+  const d = typeof today === "string" ? parse(today) : new Date(today);
+  d.setDate(d.getDate() - 60);
+  const cutoff = ymd(d);
+  const kept = { ...moves };
+  for (const origin of Object.keys(moves)) {
+    const move = moveOf(plan, origin);
+    if (move && origin < cutoff && move.to < cutoff) delete kept[origin];
+  }
+  plan.moves = kept;
+  return plan;
+}
+
+// İmza ve takvim aynı geçerli kaydırmaları görür. Eşit hedeflerde asıl tarih sırası sabit.
+export function activeMoves(plan: Plan, programs: { id: string }[]) {
+  const moves: [string, string][] = [];
+  const records = movesOf(plan);
+  if (!records) return moves;
+  const ids = new Set(programs.map(p => p.id)), until = untilOf(plan);
+  for (const origin of Object.keys(records).sort()) {
+    const date = targetOf(plan, origin);
+    if (date === origin || (until && origin > until)) continue;
+    const id = progIdOn(plan, origin);
+    if (id && ids.has(id)) moves.push([origin, date]);
+  }
+  return moves;
+}
+
+export function planOccurrences<P extends { id: string }>(plan: Plan, programs: P[], from: string, to: string) {
+  const out: { origin: string; date: string; code: string; time: string; p: P }[] = [];
+  if (!validDate(from) || !validDate(to) || from > to) return out;
+  const byId = new Map(programs.map(p => [p.id, p]));
+  const incoming = new Map<string, string[]>();
+  const until = untilOf(plan);
+  let end = until && until < to ? until : to;
+  // Aralık dışında başlayıp içine taşınan günleri de tek geçişte topla.
+  for (const [origin, date] of activeMoves(plan, programs)) {
+    if (date < from || date > to) continue;
+    if (date > end) end = date;
+    if (!incoming.has(date)) incoming.set(date, []);
+    incoming.get(date)!.push(origin);
+  }
+  const add = (origin: string, date: string) => {
+    const id = progIdOn(plan, origin), p = id && byId.get(id);
+    if (!p) return;
+    const code = codeOf(parse(origin));
+    out.push({ origin, date, code, time: plan.days[code].time || "19:00", p });
+  };
+  const last = parse(end);
+  for (const d = parse(from); d <= last; d.setDate(d.getDate() + 1)) {
+    const date = ymd(d);
+    if ((!until || date <= until) && targetOf(plan, date) === date) add(date, date);
+    for (const origin of incoming.get(date) || []) add(origin, date);
+  }
+  return out;
 }
 
 // bugünden başlayarak plandaki ilk antrenman günü (bugün dahil)

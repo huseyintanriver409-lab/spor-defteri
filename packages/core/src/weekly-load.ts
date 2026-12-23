@@ -1,12 +1,11 @@
 import { sessionLoad, type SessionItem, type Muscles } from "./musclemap.ts";
 import { weeklyPlan, type ProgramDef } from "./programs.ts";
-import { plannedOn } from "./calendar.ts";
-import { WEEK_CODES, isRot, type Plan } from "./plan.ts";
+import type { Program } from "./calendar.ts";
+import { WEEK_CODES, isRot, progIdOn, type Plan } from "./plan.ts";
 import { mondayOf, parse, ymd } from "./dates.ts";
 import { programItems } from "./program-data.ts";
 
 type MusclesOf = (ex: string) => Muscles;
-type Program = Parameters<typeof plannedOn>[1][number];
 // KAYNAK: Pelland ve ark. 2025, Sports Med, DOI 10.1007/s40279-025-02344-w — hacim-etki eğrisi sürekli ve azalan getirili; dolaylı set 0,5 (ana 1 / yardımcı 0,5).
 export function weeklyLoad(days: SessionItem[][], musclesOf: MusclesOf, weeks = 1): Record<string, number> {
   if (!Number.isFinite(weeks) || weeks <= 0) throw new RangeError("weeks must be positive");
@@ -33,7 +32,9 @@ export function planWeek(plan: Plan, programs: Program[], today: Date | string, 
   const weeks = isRot(plan) ? plan.rot!.length / gcd(plan.rot!.length, k) : 1;
   const d = mondayOf(date), sessions: SessionItem[][] = [];
   for (let i = 0; i < weeks * 7; i++, d.setDate(d.getDate() + 1)) {
-    const p = plannedOn(plan, programs, ymd(d));
+    const day = ymd(d);
+    if (plan.until && day > plan.until) break;
+    const id = progIdOn(plan, day), p = id && programs.find(x => x.id === id);
     if (p && (!onlyIds || onlyIds.includes(p.id))) sessions.push(programItems(p));
   }
   return sessions.length ? { load: weeklyLoad(sessions, musclesOf, weeks), weeks, averaged: weeks > 1 } : null;

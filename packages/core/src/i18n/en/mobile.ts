@@ -1,4 +1,12 @@
 export default {
+  plan_upcoming: "Next 14 days",
+  plan_empty: "No workouts in this period.",
+  plan_origin: "Originally {date}",
+  plan_move: "Move to another day",
+  plan_restore: "Return to original date",
+  plan_done: "Completed",
+  plan_hour: "Hour",
+  plan_minute: "Minute",
   confirm_del_set: "Delete set #{n} of {ex}?",
   live_workout: "Live workout",
   resume_workout: "Back to ongoing workout",

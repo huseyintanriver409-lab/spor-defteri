@@ -9,7 +9,7 @@
 
 import trPrograms from "./i18n/tr/core_programs.ts";
 import enPrograms from "./i18n/en/core_programs.ts";
-import { t, lang } from "./i18n.ts";
+import { t, lang, type Lang } from "./i18n.ts";
 
 export type Level = "yeni" | "orta" | "ileri";
 export type Goal = "genel" | "kas" | "guc" | "esneklik";
@@ -298,8 +298,9 @@ export function presetSessionIndex(p: NamedProgram): number | undefined {
   }
   return undefined;
 }
-export function programName(p: NamedProgram): string {
-  const index = presetSessionIndex(p), def = programById(p.lib || "");
+export const programName = (p: NamedProgram): string => programNameIn(p, lang());
+export function programNameIn(p: NamedProgram, language: Lang): string {
+  const index = presetSessionIndex(p), def = catalogs[language].find(x => x.id === p.lib);
   return def && index !== undefined ? presetSessionName(def, index) : p.name;
 }
 export const programById = (id: string) => PROGRAMS.find(p => p.id === id);

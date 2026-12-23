@@ -18,7 +18,7 @@
 import { pad, parse, ymd } from "./dates.ts";
 import { programName } from "./programs.ts";
 import { t, lang } from "./i18n.ts";
-import { isRot, progIdOn, type Plan } from "./plan.ts";
+import { activeMoves, codeOf, isRot, planOccurrences, untilOf, type Plan } from "./plan.ts";
 export type { Plan };
 
 export const CAL_SUMMARY = "Spor Defteri";
@@ -107,26 +107,35 @@ export function calendarTimeZone(): string {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
 }
 export function planSignature(plan: Plan, programs: Program[], timeZone = calendarTimeZone()): string {
+  const moves = activeMoves(plan, programs);
   return SIG_PREFIX + JSON.stringify([lang(), timeZone, plan.dur, plan.remind, plan.until || "", WEEKDAYS.map(([code]) => {
     const d = plan.days[code], p = d && programs.find(x => x.id === d.prog);
     return p ? [code, d!.time || "19:00", programName(p), p.items] : [code];
   }),
   // sırayla planda tarihlerin programı sıraya ve başlangıcına bağlı (sabit planın imzası eskisiyle aynı kalır)
-  ...(isRot(plan) ? [["rot", plan.anchor || "", plan.shift || 0, plan.rot!.map(id => { const p = programs.find(x => x.id === id); return p ? [programName(p), p.items] : id; })]] : [])]);
+  ...(isRot(plan) ? [["rot", plan.anchor || "", plan.shift || 0, plan.rot!.map(id => { const p = programs.find(x => x.id === id); return p ? [programName(p), p.items] : id; })]] : []),
+  ...(moves.length ? [["moves", moves]] : [])]);
 }
 
 export interface PlannedDay { date: string; code: string; time: string; p: Program }
 
-// Planın takvimde olması gereken tarihleri: bugünden bitiş tarihine (yoksa HORIZON_DAYS ilerisine) kadar
+// Bitiş tarihi asıl günü sınırlar; hedef gün takvim ufkuna kadar uzayabilir.
 export function plannedDates(plan: Plan, programs: Program[], today: Date): PlannedDay[] {
-  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  let end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (plan.until ? MAX_UNTIL_DAYS : HORIZON_DAYS));
-  if (plan.until && /^\d{4}-\d{2}-\d{2}$/.test(plan.until) && parse(plan.until) < end) end = parse(plan.until);
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (plan.until ? MAX_UNTIL_DAYS : HORIZON_DAYS));
+  const days = planOccurrences(plan, programs, ymd(today), ymd(end));
+  const ids = new Set(programs.map(p => p.id));
   const out: PlannedDay[] = [];
-  for (; d <= end; d.setDate(d.getDate() + 1)) {
-    const code = WEEKDAYS.find(([, js]) => js === d.getDay())![0];
-    const e = plan.days[code], id = e && progIdOn(plan, ymd(d)), p = id && programs.find(x => x.id === id);
-    if (p) out.push({ date: ymd(d), code, time: e.time || "19:00", p });
+  for (let i = 0; i < days.length;) {
+    const { date, time, p } = days[i++];
+    const code = codeOf(parse(date)); // hedef tarihin günü; saat asıl günden
+    const group = [p];
+    while (days[i]?.date === date) group.push(days[i++].p);
+    if (group.length === 1) { out.push({ date, code, time, p }); continue; }
+    // Google'da tarih başına tek kayıt var. Birleşik program yalnız bu çıktı için.
+    let id = "combined:" + date;
+    while (ids.has(id)) id += "+";
+    out.push({ date, code, time, p: { id, name: group.map(programName).join(" + "),
+      items: group.flatMap(x => x.items.map(item => ({ ...item }))) } });
   }
   return out;
 }
@@ -314,17 +323,18 @@ async function runTasks(state: CalendarState, tc: TasksClient, h: CalendarHelper
       return true;
     } catch (e) { recordSyncError("deleteTask", e); return false; }
   };
-  const want = taskPlan(g) ? plannedDates(state.plan, state.programs, now) : [];
+  const days = plannedDates(state.plan, state.programs, now);
+  const want = taskPlan(g) ? days : [];
   if (!g.taskList) {
     if (!want.length) { g.taskSig = ""; return; }
     g.taskList = await tc.createList(TASK_LIST);
   }
   const done = new Set([...state.sessions.filter(s => s.end).map(s => s.date), ...(state.entries || []).filter(e => e.sets?.length).map(e => e.date)]);
   const byDate = new Map<string, Task>();
-  const legacyDays = new Map(plannedDates(state.plan, state.programs, now).map(x => [x.date, x]));
+  const byDay = new Map(days.map(x => [x.date, x]));
   for (const task of list) {
     if (!task.due || isWorkoutTask(task)) continue;
-    const x = legacyDays.get(task.due.slice(0, 10));
+    const x = byDay.get(task.due.slice(0, 10));
     if (!x || task.title !== taskTitle(programName(x.p)) ||
         (task.notes && task.notes !== h.describeProgram(x.p))) continue;
     const notes = markedNotes(task.notes || "");
@@ -344,7 +354,8 @@ async function runTasks(state: CalendarState, tc: TasksClient, h: CalendarHelper
   for (const [d, t] of byDate) if (done.has(d) && t.status !== "completed") { await tc.patchTask(g.taskList, t.id, { status: "completed", notes: markedNotes(t.notes || "") }); t.status = "completed"; out.ticked++; }
   // planlı olmayan ya da plan kurulmadan önce yapılmış antrenmanlar: tamamlanmış görev olarak eklenir
   if (want.length) for (const d of [...done].filter(d => d >= since && d <= today && !byDate.has(d)).sort()) {
-    const ses = state.sessions.find(s => s.date === d && s.prog), p = (ses && state.programs.find(x => x.id === ses.prog)) || plannedOn(state.plan, state.programs, d);
+    const ses = state.sessions.find(s => s.date === d && s.prog);
+    const p = (ses && state.programs.find(x => x.id === ses.prog)) || byDay.get(d)?.p || plannedOn(state.plan, state.programs, d);
     await tc.insertTask(g.taskList, { title: taskTitle(p ? programName(p) : t("cloud.free_workout")), notes: markedNotes(p ? h.describeProgram(p) : ""), due: dueOf(d), status: "completed" });
     byDate.set(d, { id: "", status: "completed" }); out.ticked++;
   }
@@ -366,9 +377,9 @@ async function runTasks(state: CalendarState, tc: TasksClient, h: CalendarHelper
   g.taskSig = want.length ? planSignature(state.plan, state.programs, h.timeZone) : "";
 }
 
-// O tarihte plana göre yapılacak program (planın bitiş tarihinden sonra yok). Uygulamadaki takvim için.
+// Çakışmada günün kendi programı öncelikli.
 export function plannedOn(plan: Plan, programs: Program[], date: string): Program | null {
-  if (plan.until && date > plan.until) return null;
-  const id = progIdOn(plan, date);
-  return (id && programs.find(p => p.id === id)) || null;
+  // Biçimi bozuk bitiş tarihi burada eskisi gibi metin olarak sınırlar (plannedDates onu yok sayar).
+  if (plan.until && !untilOf(plan) && date > plan.until) return null;
+  return planOccurrences(plan, programs, date, date)[0]?.p ?? null;
 }

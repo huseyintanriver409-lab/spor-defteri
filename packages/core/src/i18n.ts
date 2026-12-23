@@ -10,6 +10,7 @@ import enDict from "./i18n/en/index.ts";
 
 export type Lang = "tr" | "en";
 export type LangPref = "system" | "tr" | "en";
+export const LANGS: readonly Lang[] = ["tr", "en"];
 export const LANG_KEY = "sporDefteri.lang";
 
 export interface LangStore {
@@ -84,9 +85,12 @@ export function lang(): Lang {
 
 export const locale = (): string => lang() === "tr" ? "tr-TR" : "en-US";
 
-export function t(key: string, vars?: Record<string, string | number>): string {
+export const t = (key: string, vars?: Record<string, string | number>): string => tIn(lang(), key, vars);
+
+// Etkin dili değiştirmeden (dinleyici tetiklemeden) belirli bir dildeki metin.
+export function tIn(language: Lang, key: string, vars?: Record<string, string | number>): string {
   const i = key.indexOf("."), ns = key.slice(0, i), k = key.slice(i + 1);
-  let s = i < 0 ? undefined : DICTS[lang()][ns]?.[k] ?? DICTS.tr[ns]?.[k];
+  let s = i < 0 ? undefined : DICTS[language][ns]?.[k] ?? DICTS.tr[ns]?.[k];
   if (s === undefined) s = key;
   return vars ? s.replace(/\{(\w+)\}/g, (m, n) => n in vars ? String(vars[n]) : m) : s;
 }

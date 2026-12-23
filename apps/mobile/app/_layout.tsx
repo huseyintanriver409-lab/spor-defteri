@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppStoreProvider, useAppStore } from "../src/store/AppStoreContext";
+import { CloudProvider } from "../src/cloud/CloudContext";
 import { fonts } from "../src/theme";
 
 const FONT_ASSETS = {
@@ -56,7 +57,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppStoreProvider>
-        <RootNavigator />
+        <CloudProvider>
+          <RootNavigator />
+        </CloudProvider>
       </AppStoreProvider>
     </SafeAreaProvider>
   );

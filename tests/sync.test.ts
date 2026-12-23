@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { syncOnce, toPayload, type RemoteStore } from "@spor-defteri/core/sync";
 import { DEFAULTS, mergeStates, type State } from "@spor-defteri/core/schema";
-import { driveStore, driveAccount, AuthError, FILE_NAME } from "@spor-defteri/sync/drive";
+import { driveStore, driveAccount, AuthError, FILE_NAME, RemoteMissing } from "@spor-defteri/sync/drive";
 
 const entry = (id: string, u = 1, w = 100) => ({ id, ex: "Back Squat", date: "2026-10-01", sets: [{ w, r: 5 }], u });
 const device = (id: string, over: Partial<State> = {}): State => ({ ...DEFAULTS(), deviceId: id, settingsU: 1, ...over });
@@ -138,6 +138,24 @@ describe("driveStore", () => {
     expect(String(calls[1].init!.body)).toContain('"parents":["appDataFolder"]');
     expect(String(calls[1].init!.body)).toContain('{"a":1}');
     expect(calls[2]).toMatchObject({ url: expect.stringContaining("/files/F1?uploadType=media"), init: { method: "PATCH", body: '{"a":2}' } });
+  });
+
+  it("allowCreate:false iken dosya yoksa oluşturmaz; dosya varsa yine günceller", async () => {
+    let files: { id: string }[] = [];
+    const methods: string[] = [];
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      methods.push(init?.method ?? "GET");
+      return url.includes("?spaces=") ? json({ files }) : json({});
+    }) as unknown as typeof fetch;
+    const store = driveStore("T", fetchFn, { allowCreate: false });
+    expect(await store.read()).toBeNull();
+    await expect(store.write("{}")).rejects.toBeInstanceOf(RemoteMissing);
+    await expect(syncOnce(device("d"), store)).rejects.toBeInstanceOf(RemoteMissing);
+    expect(methods).toEqual(["GET", "GET"]);
+    files = [{ id: "F9" }];
+    await store.read();
+    await store.write("{}");
+    expect(methods.at(-1)).toBe("PATCH");
   });
 
   it("dosya varsa içeriğini indirir ve yerinde günceller", async () => {

@@ -9,6 +9,8 @@ const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 
 // Erişim süresi dolmuş ya da izin geri alınmış: yeniden giriş gerekir
 export class AuthError extends Error {}
+// allowCreate:false iken Drive'da dosya yok: oluşturmak için çağıran önce kullanıcıya sorar
+export class RemoteMissing extends Error {}
 
 // 403 kota/oran sınırı da olabilir; yalnız izin sorunu yeniden giriş ister (calendar.ts ile aynı ayrım)
 const QUOTA_REASON = /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|dailyLimitExceeded|usageLimits|RESOURCE_EXHAUSTED/i;
@@ -21,7 +23,7 @@ async function checkStatus(res: Response) {
   throw new AuthError(t("cloud.err_drive_no_access", { status: res.status }));
 }
 
-export function driveStore(token: string, fetchFn: typeof fetch = fetch): RemoteStore {
+export function driveStore(token: string, fetchFn: typeof fetch = fetch, { allowCreate = true } = {}): RemoteStore {
   let fileId: string | null = null;
   const call = async (url: string, init: RequestInit = {}) => {
     const res = await fetchFn(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers || {}) } });
@@ -46,6 +48,7 @@ export function driveStore(token: string, fetchFn: typeof fetch = fetch): Remote
         await call(`${UPLOAD}/${fileId}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: content });
         return;
       }
+      if (!allowCreate) throw new RemoteMissing(FILE_NAME);
       const boundary = "spor-defteri-" + Math.random().toString(36).slice(2);
       const meta = JSON.stringify({ name: FILE_NAME, parents: ["appDataFolder"], mimeType: "application/json" });
       const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;

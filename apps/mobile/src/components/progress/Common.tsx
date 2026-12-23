@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "@spor-defteri/core/i18n";
@@ -44,7 +44,8 @@ export function Stats({ values }: { values: [string, string][] }) {
 export function Sheet({ title, close, children }: React.PropsWithChildren<{ title: string; close: () => void }>) {
   const palette = usePalette(), insets = useSafeAreaInsets();
   return <Modal transparent visible animationType="slide" onRequestClose={close}>
-    <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: palette.overlay }}>
+    <KeyboardAvoidingView behavior="padding"
+      style={{ flex: 1, justifyContent: "flex-end", backgroundColor: palette.overlay }}>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={t("bodymap.close")} />
       <View style={{ maxHeight: "84%", backgroundColor: palette.card, paddingHorizontal: 16,
         paddingTop: 8, paddingBottom: Math.max(16, insets.bottom), gap: 10 }}>
@@ -54,7 +55,7 @@ export function Sheet({ title, close, children }: React.PropsWithChildren<{ titl
         </View>
         {children}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   </Modal>;
 }
 
