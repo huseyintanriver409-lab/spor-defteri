@@ -54,6 +54,7 @@ export default function TabsLayout() {
           name="programs"
           options={{
             title: t("html.nav_train"),
+            freezeOnBlur: true,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="barbell-outline" size={size}
                 color={typeof color === "string" ? color : palette.textMuted} />

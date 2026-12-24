@@ -198,6 +198,7 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={[styles.container, { backgroundColor: palette.bg }]}
       contentContainerStyle={[
         styles.content,

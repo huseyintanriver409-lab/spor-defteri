@@ -31,6 +31,6 @@ function MuscleReel({ muscles }: { muscles: string[] }) {
   return <>
     <Stack.Screen options={{ title: muscle ? muscleLabel(muscle) : t("bodymap.moves") }} />
     {muscles.length > 1 && <Choices items={muscles} value={muscle} label={muscleLabel} choose={choose} />}
-    {ready && <MovePages key={muscle} {...{ rows, meta, muscle, empty }} />}
+    {ready && <MovePages key={muscle} {...{ rows, meta, empty }} />}
   </>;
 }

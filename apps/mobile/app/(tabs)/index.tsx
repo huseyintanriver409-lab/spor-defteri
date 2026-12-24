@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { niceDate, ymd } from "@spor-defteri/core/dates";
 import { t, tCount } from "@spor-defteri/core/i18n";
 import { programName } from "@spor-defteri/core/programs";
@@ -61,7 +61,7 @@ export default function HomeScreen() {
         ) : <AppText variant="title">{t("home.free_day")}</AppText>}
         <Button variant="primary" size="xl" icon={live || program ? "play" : "add"}
           label={t(live ? "home.resume" : program ? (trained ? "home.restart" : "home.start") : "home.add_program")}
-          onPress={() => live || program ? start(program?.id ?? null) : router.navigate("/programs")} />
+          onPress={() => live || program ? start(program?.id ?? null) : router.navigate({ pathname: "/programs", params: { section: "programs" } })} />
         {!live && <Button variant="quiet" label={t("home.empty_workout")} onPress={() => start(null)} />}
       </Card>
 
@@ -84,8 +84,8 @@ export default function HomeScreen() {
       </Card>
 
       {data && <Pressable accessibilityRole="button"
-        accessibilityLabel={[t("home.recovery"), data.summary.label, t("html.nav_progress")].join(", ")}
-        onPress={() => router.navigate("/progress" as Href)}>
+        accessibilityLabel={[t("home.recovery"), data.summary.label].join(", ")}
+        onPress={() => router.navigate({ pathname: "/programs", params: { section: "recovery" } })}>
         <Card style={[styles.row, { minHeight: TOUCH }]}>
           <View style={styles.grow}>
             <BodyMap small sex={data.model} tiers={data.tiers} palette={palette} lang={lang}

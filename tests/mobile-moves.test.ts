@@ -4,7 +4,7 @@ import { sessionLoad, rankForMuscle } from "@spor-defteri/core/musclemap";
 import { YOGA } from "@spor-defteri/core/library";
 import { createExerciseMeta } from "../apps/mobile/src/store/exerciseMuscles";
 import { ALL_GROUP } from "../apps/mobile/src/store/exerciseSearch";
-import { matchingMoves, moveIndex, moveLoad, muscleParams, rankedMoves, rankText } from "../apps/mobile/src/store/moveLibrary";
+import { matchingMoves, moveIndex, moveLoad, muscleParams, rankedMoves } from "../apps/mobile/src/store/moveLibrary";
 
 it("normalizes Unicode and keeps only distinct known muscles in route order", () => {
   expect(muscleParams("Ön Omuz".normalize("NFD"), "Yan Omuz, Ön Omuz,constructor,")).toEqual(["Ön Omuz", "Yan Omuz"]);
@@ -29,7 +29,7 @@ it("matches muscle assignments outside the group name and distinguishes hidden m
   expect(rankedMoves("İç Bacak", state, createExerciseMeta(state)).some(r => r.name === name)).toBe(false);
 });
 
-it("uses core ranking, including usage, and reports shares for the full list", () => {
+it("uses core ranking, including usage, for the full list", () => {
   const state = DEFAULTS();
   const meta = createExerciseMeta(state);
   const names = meta.discoverableEx().filter(e => e.group !== YOGA).map(e => e.name);
@@ -38,7 +38,6 @@ it("uses core ranking, including usage, and reports shares for the full list", (
   const rows = rankedMoves("Göğüs", state, meta);
   expect(rows).toEqual(rankForMuscle("Göğüs", names, meta.musclesOf, { [name]: 2 }));
   expect(rows.some(row => row.kind === "kanit")).toBe(true);
-  expect(rows.every(row => rankText(row).includes("1 set") === (row.w < 0.999))).toBe(true);
 });
 
 it("keeps the tier colors and legend in sync with core as sets change", () => {

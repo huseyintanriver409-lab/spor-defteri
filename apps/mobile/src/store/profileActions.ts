@@ -1,4 +1,4 @@
-import { parse, ymd } from "@spor-defteri/core/dates";
+import { pad, parse, ymd } from "@spor-defteri/core/dates";
 import { buildBaseline, progressRows, type Entry } from "@spor-defteri/core/baseline";
 import type { Lang } from "@spor-defteri/core/i18n";
 import type { State } from "@spor-defteri/core/schema";
@@ -24,6 +24,22 @@ export function measurementPatch(date: string, fields: Measurements) {
 export function saveMeasurement(s: State, patch: NonNullable<ReturnType<typeof measurementPatch>>) {
   const existing = s.body.find(row => row.date === patch.date);
   s.body = existing ? s.body.map(row => row === existing ? { ...row, ...patch } : row) : [...s.body, patch];
+}
+
+/** Gün, ay, yıl kutularından YYYY-AA-GG. Üçü de boşsa "", geçersiz ya da gelecekteki tarihse null. */
+export function birthDate(d: string, m: string, y: string, today: string) {
+  if (!d && !m && !y) return "";
+  if (!/^\d{1,2}$/.test(d) || !/^\d{1,2}$/.test(m) || !/^\d{4}$/.test(y) || Number(y) < 1900) return null;
+  const date = y + "-" + pad(m) + "-" + pad(d);
+  return ymd(parse(date)) === date && date <= today ? date : null;
+}
+
+/** Yaş doğum tarihinden hesaplanır; tarih yoksa eskiden elle yazılmış yaş gösterilir. */
+export function ageOf(profile: { birth?: string; age?: string | number }, today: string) {
+  const [y, m, d] = (profile.birth || "").split("-").map(Number);
+  if (!y || !m || !d) return String(profile.age ?? "");
+  const [ty, tm, td] = today.split("-").map(Number);
+  return String(ty - y - (tm < m || (tm === m && td < d) ? 1 : 0));
 }
 
 export function toggle<T>(list: T[], item: T) {

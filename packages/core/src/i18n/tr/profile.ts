@@ -1,4 +1,9 @@
 export default {
+  birth: "Doğum tarihi",
+  day: "Gün",
+  month: "Ay",
+  year: "Yıl",
+  birth_invalid: "Doğum tarihini kontrol et",
   date_format: "YYYY-AA-GG",
   equipment: "Ekipmanım",
   baseline: "Başlangıç verilerim",

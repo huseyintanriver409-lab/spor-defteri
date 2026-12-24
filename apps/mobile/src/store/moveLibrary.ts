@@ -1,7 +1,6 @@
-import { fmtNum, searchFold, t, type Lang } from "@spor-defteri/core/i18n";
+import { searchFold, type Lang } from "@spor-defteri/core/i18n";
 import { groupLabel, YOGA } from "@spor-defteri/core/library";
-import { MUSCLES, muscleSearchText, rankForMuscle, SESSION_TIERS, sessionLoad, weightsOf,
-  type Level, type Ranked } from "@spor-defteri/core/musclemap";
+import { MUSCLES, muscleSearchText, rankForMuscle, SESSION_TIERS, sessionLoad, weightsOf } from "@spor-defteri/core/musclemap";
 import { exerciseSearchText } from "@spor-defteri/core/names";
 import type { State } from "@spor-defteri/core/schema";
 import type { ExerciseMeta } from "./exerciseMuscles";
@@ -51,15 +50,4 @@ export function moveLoad(name: string, sets: number, meta: ExerciseMeta) {
     color: "g-" + id, label, muscles: keys.filter(m => load[m].tier === id),
   })).filter(row => row.muscles.length);
   return { tiers, legend };
-}
-
-export const levelKeys: Record<Level, string> = {
-  güçlü: "bodymap.lv_strong", orta: "bodymap.lv_mid", zayıf: "bodymap.lv_weak", yok: "bodymap.lv_none",
-};
-
-export function rankText(row: Ranked) {
-  const label = row.level ? t("bodymap.evidence_prefix") + t(levelKeys[row.level])
-    : t(row.kind === "ana" ? "bodymap.main_muscle" : "bodymap.assist");
-  // Tam pay (1 set = 1 set) söylenmez, web'deki gibi.
-  return row.w >= 0.999 ? label : label + " · " + t("bodymap.share_this", { n: fmtNum(row.w, { maximumFractionDigits: 2 }) });
 }

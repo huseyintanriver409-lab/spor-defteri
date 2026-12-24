@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, Pressable, ScrollView, View } from "react-native";
 import { showAlert } from "../../src/components/showAlert";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { MoveLibrary } from "../../src/components/moves/MoveLibrary";
@@ -10,6 +10,7 @@ import { AppText, Button, Card, IconButton } from "../../src/components/ui";
 import { Movements } from "../../src/components/programs/Movements";
 import { WeeklyMap } from "../../src/components/programs/WeeklyMap";
 import { WeeklyPlan } from "../../src/components/programs/WeeklyPlan";
+import { Maps } from "../../src/components/progress/Maps";
 import { Choices } from "../../src/components/progress/Common";
 import { programsWithMap } from "../../src/components/programs/mapAvailability";
 import { useFocusedNow } from "../../src/components/progress/useFocusedNow";
@@ -20,6 +21,11 @@ import { isProgramInPlan, todaysProgramId, visiblePrograms, type DeletedProgram 
 import { createTapGuard } from "../../src/store/tapGuard";
 import { space } from "../../src/theme";
 
+const labels = { moves: "bodymap.moves", programs: "html.seg_programs", recovery: "home.recovery",
+  week: "html.prog_week", plan: "html.seg_plan" };
+type Section = keyof typeof labels;
+const all = Object.keys(labels) as Section[];
+
 export default function Programs() {
   const { state, ready, lang, palette, startLiveSession, copyProgram, deleteProgram, restoreProgram } = useAppStore();
   const [undo, setUndo] = useState<{ deleted: DeletedProgram; name: string } | null>(null);
@@ -28,8 +34,9 @@ export default function Programs() {
   const [allowCopy] = useState(() => createTapGuard());
   const [openId, setOpenId] = useState<string | null>(null);
   const { section: requested } = useLocalSearchParams<{ section?: string }>();
-  const section = requested === "moves" || requested === "plan" ? requested : "programs";
   const meta = useMemo(() => createExerciseMeta(state), [state]);
+  const sections = meta.liftOn() ? all : all.filter(id => id !== "recovery");
+  const section = sections.find(id => id === requested) ?? "moves";
   const day = useFocusedNow("day");
   const mapIds = useMemo(() => programsWithMap(state, meta, new Date(day)), [state, meta, day]);
   const week = useMemo(() => openId && mapIds.has(openId) ? programWeek(state, openId, meta, new Date(day)) : null,
@@ -77,11 +84,15 @@ export default function Programs() {
   return (
     <View style={{ flex: 1, paddingBottom: state.live ? 80 : 0 }}>
       <View style={{ paddingHorizontal: space.lg, paddingVertical: space.sm }}>
-        <Choices items={["programs", "plan", "moves"] as const} value={section}
-          label={id => t(id === "moves" ? "bodymap.moves" : id === "plan" ? "html.seg_plan" : "html.seg_programs")}
+        <Choices items={sections} value={section}
+          label={id => t(labels[id])}
           choose={id => { setUndo(null); router.setParams({ section: id }); }} />
       </View>
-      {section === "moves" ? <MoveLibrary meta={meta} /> : section === "plan" ? <WeeklyPlan day={day} add={add} /> : <FlatList
+      {section === "moves" ? <MoveLibrary meta={meta} /> : section === "plan" ? <WeeklyPlan day={day} add={add} />
+        : section === "recovery" || section === "week" ? <ScrollView key={section}
+          contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.xl }}>
+          <Maps meta={meta} week={section === "week"} />
+        </ScrollView> : <FlatList
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg, flexGrow: 1 }}
         data={programs}
         keyExtractor={item => item.id}

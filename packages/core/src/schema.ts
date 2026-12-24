@@ -170,6 +170,9 @@ export function mergeStates(local: State, remoteRaw: any): { state: State; stats
     if (!hasEquipment(remoteRaw?.prefs)) out.prefs = { ...out.prefs, equip: local.prefs.equip };
     if (remoteRaw && !("baseline" in remoteRaw)) out.baseline = local.baseline;
     // Older clients may save a profile without the optional experience fields.
+    if (remoteRaw?.profile?.birth === undefined && local.profile.birth !== undefined) {
+      out.profile = { ...out.profile, birth: local.profile.birth };
+    }
     if (remoteRaw?.profile?.exp === undefined && local.profile.exp !== undefined) {
       out.profile = { ...out.profile, exp: local.profile.exp, expAt: local.profile.expAt };
     }

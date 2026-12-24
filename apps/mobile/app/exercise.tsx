@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { t } from "@spor-defteri/core/i18n";
-import { MUSCLES, muscleLabel, rankForMuscle, sessionBreakdown } from "@spor-defteri/core/musclemap";
+import { MUSCLES, muscleLabel, sessionBreakdown } from "@spor-defteri/core/musclemap";
 import { MovePages } from "../src/components/moves/MovePages";
 import { useAppStore } from "../src/store/AppStoreContext";
 import { createExerciseMeta } from "../src/store/exerciseMuscles";
@@ -18,11 +18,10 @@ export default function Exercise() {
     }
     const muscle = sessionBreakdown([{ ex: known.name, sets: 1 }], meta.musclesOf)
       .find(row => MUSCLES.includes(row.muscle))?.muscle ?? "";
-    const rows = muscle ? rankForMuscle(muscle, [known.name], meta.musclesOf) : [{ name: known.name }];
-    return { muscle, rows, empty: "library.no_results" };
+    return { muscle, rows: [{ name: known.name }], empty: "library.no_results" };
   }, [meta, name, lang]);
   return <>
     <Stack.Screen options={{ title: muscle ? muscleLabel(muscle) : t("bodymap.moves") }} />
-    {ready && <MovePages key={name} {...{ rows, muscle, meta, empty }} />}
+    {ready && <MovePages key={name} {...{ rows, meta, empty }} />}
   </>;
 }

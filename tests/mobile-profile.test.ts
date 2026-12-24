@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { DEFAULTS, stampChanges, takeSnapshot } from "@spor-defteri/core/schema";
+import { DEFAULTS, mergeStates, stampChanges, takeSnapshot } from "@spor-defteri/core/schema";
 import { bodyweight } from "../apps/mobile/src/store/progressStats";
-import { baselinePatch, baselineProgress, measurementPatch, saveMeasurement, toggle } from "../apps/mobile/src/store/profileActions";
+import { ageOf, birthDate, baselinePatch, baselineProgress, measurementPatch, saveMeasurement, toggle } from "../apps/mobile/src/store/profileActions";
 
 it("merges entered values only, including zero or negative reach", () => {
   const state = DEFAULTS();
@@ -51,4 +51,30 @@ it("creates a fresh selection even when clearing the last filter", () => {
   expect(toggle(old, "bench")).toEqual([]);
   expect(toggle(old, "band")).toEqual(["bench", "band"]);
   expect(old).toEqual(["bench"]);
+});
+
+it("ages from the birth date and falls back to the old typed age", () => {
+  expect(ageOf({ birth: "2000-12-24" }, "2026-12-23")).toBe("25");
+  expect(ageOf({ birth: "2000-12-24", age: "3" }, "2026-12-24")).toBe("26");
+  expect(ageOf({ birth: "2004-02-29" }, "2026-02-28")).toBe("21");
+  expect(ageOf({ birth: "", age: "24" }, "2026-12-24")).toBe("24");
+  expect(ageOf({}, "2026-12-24")).toBe("");
+});
+
+it("accepts only real, past birth dates", () => {
+  const today = "2026-12-24";
+  expect(birthDate("5", "6", "2001", today)).toBe("2001-06-05");
+  expect(birthDate("", "", "", today)).toBe("");
+  for (const [d, m, y] of [["31", "2", "2001"], ["1", "13", "2001"], ["1", "1", "01"], ["25", "12", "2026"], ["1", "", "2001"], ["0", "1", "2001"]]) {
+    expect(birthDate(d, m, y, today)).toBeNull();
+  }
+});
+
+it("keeps the birth date when an older client saves settings later", () => {
+  const local = DEFAULTS(), remote = DEFAULTS();
+  local.settingsU = 10; local.profile.birth = "2001-06-05";
+  remote.settingsU = 20; remote.profile.height = "180";
+  expect(mergeStates(local, remote).state.profile).toMatchObject({ birth: "2001-06-05", height: "180" });
+  remote.profile.birth = "";
+  expect(mergeStates(local, remote).state.profile.birth).toBe("");
 });

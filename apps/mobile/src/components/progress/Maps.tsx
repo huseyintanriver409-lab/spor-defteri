@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { router, type Href } from "expo-router";
-import { rankText } from "../../store/moveLibrary";
 import { useFocusedNow } from "./useFocusedNow";
 import { bodyModel } from "@spor-defteri/core/body-model";
 import { shortDate, ymd } from "@spor-defteri/core/dates";
@@ -95,7 +94,7 @@ function MuscleSheet({ muscles, meta, now, close, readyMap }: Props & { muscles:
     : t("bodymap.days_hours", { d: fmt(Math.floor(hours / 24)), h: fmt(hours % 24) });
   const rows = useMemo(() => [
     ...programs.map(({ p, sets }) => ({ title: programName(p), value: t("bodymap.sets_n", { n: fmt(sets) }) })),
-    ...list.slice(0, 4).map(row => ({ title: row.name, value: rankText(row) })),
+    ...list.slice(0, 4).map(row => ({ title: row.name, value: "" })),
   ], [programs, list, lang]);
   return <Sheet title={muscleLabel(muscle)} close={close}>
     {muscles.length > 1 && <Choices items={muscles} label={muscleLabel} value={muscle}

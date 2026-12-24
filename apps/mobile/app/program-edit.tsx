@@ -21,7 +21,7 @@ function sameRows(a: readonly Row[], b: readonly Row[]): boolean {
 
 function exit() {
   if (router.canGoBack()) router.back();
-  else router.replace("/programs");
+  else router.replace({ pathname: "/programs", params: { section: "programs" } });
 }
 
 export default function ProgramEdit() {

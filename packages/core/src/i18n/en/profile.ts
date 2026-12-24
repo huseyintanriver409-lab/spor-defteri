@@ -1,4 +1,9 @@
 export default {
+  birth: "Date of birth",
+  day: "Day",
+  month: "Month",
+  year: "Year",
+  birth_invalid: "Check the date of birth",
   date_format: "YYYY-MM-DD",
   equipment: "My equipment",
   baseline: "My baseline",

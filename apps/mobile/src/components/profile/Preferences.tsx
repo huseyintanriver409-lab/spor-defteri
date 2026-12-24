@@ -1,15 +1,18 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
-import { AppState, ScrollView, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState, ScrollView, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { t } from "@spor-defteri/core/i18n";
 import { setGender } from "@spor-defteri/core/body-model";
 import { experienceMode } from "@spor-defteri/core/recovery";
 import { useAppStore } from "../../store/AppStoreContext";
+import { ymd } from "@spor-defteri/core/dates";
+import { ageOf, birthDate } from "../../store/profileActions";
+import { useFocusedNow } from "../progress/useFocusedNow";
 import { bodyweight } from "../../store/progressStats";
 import { space } from "../../theme";
 import { Sheet, styles } from "../progress/Common";
-import { AppText, Card, Input, ListRow, SectionTitle } from "../ui";
+import { AppText, Button, Card, Input, ListRow, SectionTitle } from "../ui";
 
 export function LinkRow({ title, href, first, value }: {
   title: string; href: "/tools" | "/equipment" | "/baseline" | "/measurements"; first?: boolean; value?: string;
@@ -43,7 +46,7 @@ function SelectRow({ title, value, options, change, first }: {
   </>;
 }
 
-function ProfileNumber({ field, label }: { field: "height" | "age" | "bw"; label: string }) {
+function ProfileNumber({ field, label }: { field: "height" | "bw"; label: string }) {
   const { state, updateState } = useAppStore();
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
@@ -66,13 +69,71 @@ function ProfileNumber({ field, label }: { field: "height" | "age" | "bw"; label
   }, [commit]));
   return <View style={{ flex: 1 }}>
     <Input label={label} value={draft ?? String(state.profile[field] ?? "")}
-      keyboardType={field === "age" ? "number-pad" : "decimal-pad"}
+      keyboardType="decimal-pad"
       onBlur={commit} onSubmitEditing={commit} selectTextOnFocus onChangeText={v => {
-        if (!(field === "age" ? /^\d*$/ : /^\d*(?:[.,]\d*)?$/).test(v) || !Number.isFinite(Number(v.replace(",", ".")))) return;
+        if (!/^\d*(?:[.,]\d*)?$/.test(v) || !Number.isFinite(Number(v.replace(",", ".")))) return;
         pending.current = v;
         setDraft(v);
       }} />
   </View>;
+}
+
+function AgeRow() {
+  const { state, palette } = useAppStore();
+  const [open, show] = useState(false);
+  const today = ymd(new Date(useFocusedNow("day")));
+  const age = ageOf(state.profile, today) || "–";
+  const title = t("html.profile_age");
+  return <>
+    <ListRow title={title} accessibilityLabel={[title, age, t("profile.birth")].join(", ")}
+      onPress={() => show(true)} right={<View style={styles.row}>
+        <AppText variant="semi">{age}</AppText>
+        <Ionicons name="chevron-forward" color={palette.textMuted} size={18} />
+      </View>} />
+    {open && <BirthSheet today={today} close={() => show(false)} />}
+  </>;
+}
+
+function BirthSheet({ today, close }: { today: string; close: () => void }) {
+  const { state, updateState } = useAppStore();
+  const [y0 = "", m0 = "", d0 = ""] = (state.profile.birth || "").split("-");
+  const [day, setDay] = useState<string>(d0);
+  const [month, setMonth] = useState<string>(m0);
+  const [year, setYear] = useState<string>(y0);
+  const [wrong, setWrong] = useState(false);
+  const dayRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // Android'de pencere açılırken autoFocus klavyeyi getirmiyor; pencere yerleşince odaklanır.
+  useEffect(() => {
+    const timer = setTimeout(() => dayRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
+  }, []);
+  const monthRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const yearRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const change = (set: (v: string) => void, size: number, next?: React.RefObject<React.ComponentRef<typeof TextInput> | null>) =>
+    (v: string) => {
+      const digits = v.replace(/\D/g, "").slice(0, size);
+      set(digits);
+      setWrong(false);
+      if (digits.length === size) next?.current?.focus();
+    };
+  function save() {
+    const birth = birthDate(day, month, year, today);
+    if (birth === null) return setWrong(true);
+    updateState(s => { s.profile.birth = birth; });
+    close();
+  }
+  return <Sheet title={t("profile.birth")} close={close}>
+    <View style={styles.row}>
+      <View style={{ flex: 1 }}><Input ref={dayRef} label={t("profile.day")} placeholder="15" value={day}
+        keyboardType="number-pad" selectTextOnFocus onChangeText={change(setDay, 2, monthRef)} /></View>
+      <View style={{ flex: 1 }}><Input ref={monthRef} label={t("profile.month")} placeholder="6" value={month}
+        keyboardType="number-pad" selectTextOnFocus onChangeText={change(setMonth, 2, yearRef)} /></View>
+      <View style={{ flex: 1.4 }}><Input ref={yearRef} label={t("profile.year")} placeholder="2000" value={year}
+        keyboardType="number-pad" selectTextOnFocus onChangeText={change(setYear, 4)} onSubmitEditing={save} /></View>
+    </View>
+    {wrong && <AppText variant="small" accessibilityLiveRegion="polite">{t("profile.birth_invalid")}</AppText>}
+    <Button variant="primary" label={t("live.save")} onPress={save} />
+  </Sheet>;
 }
 
 export function BodyPreferences() {
@@ -85,9 +146,9 @@ export function BodyPreferences() {
     <Card>
       <View style={[styles.row, { marginBottom: space.sm }]}>
         <ProfileNumber field="height" label={t("html.profile_height")} />
-        <ProfileNumber field="age" label={t("html.profile_age")} />
         {weight === null && <ProfileNumber field="bw" label={t("html.body_weight")} />}
       </View>
+      <AgeRow />
       {weight !== null && <LinkRow title={t("html.bodyweight_label")} href="/measurements"
         value={t("stats.kg_val", { n: weight })} />}
       <SelectRow title={t("html.sex_label")} value={sex}

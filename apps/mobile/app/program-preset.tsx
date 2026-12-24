@@ -64,7 +64,7 @@ function Detail({ preset }: { preset: ProgramDef }) {
 
   function add() {
     if (!allowAdd()) return;
-    if (applyPreset(preset.id, days, place)) router.dismissTo("/programs");
+    if (applyPreset(preset.id, days, place)) router.dismissTo({ pathname: "/programs", params: { section: "programs" } });
   }
 
   return (
