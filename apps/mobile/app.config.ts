@@ -32,7 +32,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return withAccentColor({
     ...config,
-    name: isProd ? "RepTrack" : "RepTrack Dev",
+    name: "RepTrack",
     slug: "reptrack",
     version: "0.3.0",
     orientation: "portrait",

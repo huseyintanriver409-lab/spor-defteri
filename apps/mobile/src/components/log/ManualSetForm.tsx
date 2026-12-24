@@ -22,6 +22,7 @@ export interface ManualSetFormProps {
   today: string;
   selectedEx: string;
   isTimed: boolean;
+  isCardio: boolean;
   hasLastSet: boolean;
   weightStr: string;
   repsStr: string;
@@ -50,6 +51,7 @@ export const ManualSetForm = React.memo(function ManualSetForm({
   today,
   selectedEx,
   isTimed,
+  isCardio,
   hasLastSet,
   weightStr,
   repsStr,
@@ -72,8 +74,9 @@ export const ManualSetForm = React.memo(function ManualSetForm({
   onSetTypeChange,
   onSaveSet,
 }: ManualSetFormProps) {
-  const weightLabel = t("log.l_weight_kg");
-  const amountLabel = isTimed ? t("mobile.l_time_sn") : t("log.l_reps");
+  const weightLabel = t(isCardio ? "log.l_time_min" : "log.l_weight_kg");
+  const amountLabel = t(isTimed ? "mobile.l_time_sn" : isCardio ? "log.l_distance_km" : "log.l_reps");
+  const exercise = selectedEx || t("log.pick_ex");
   const exLabel = t("programs.ex_aria");
 
   return (
@@ -107,7 +110,7 @@ export const ManualSetForm = React.memo(function ManualSetForm({
       <Pressable
         onPress={onOpenPicker}
         accessibilityRole="button"
-        accessibilityLabel={`${exLabel}: ${selectedEx}`}
+        accessibilityLabel={`${exLabel}: ${exercise}`}
         style={({ pressed }) => [
           styles.exRow,
           { borderBottomColor: palette.border },
@@ -117,7 +120,7 @@ export const ManualSetForm = React.memo(function ManualSetForm({
         <View style={styles.exMain}>
           <AppText variant="eyebrow">{exLabel}</AppText>
           <AppText variant="semi" numberOfLines={1}>
-            {selectedEx}
+            {exercise}
           </AppText>
         </View>
         <Ionicons name="chevron-down" size={20} color={palette.textMuted} />
@@ -129,23 +132,23 @@ export const ManualSetForm = React.memo(function ManualSetForm({
           label={weightLabel}
           value={weightStr}
           onChangeText={onWeightChange}
-          onStep={dir => onAdjustWeight(dir * 2.5)}
+          onStep={dir => onAdjustWeight(dir * (isCardio ? 1 : 2.5))}
           decrementLabel={t("live.dec", { label: weightLabel })}
           incrementLabel={t("live.inc", { label: weightLabel })}
         />
         <Stepper
           style={styles.field}
           label={amountLabel}
-          keyboardType="number-pad"
+          keyboardType={isCardio ? "decimal-pad" : "number-pad"}
           value={isTimed ? secStr : repsStr}
           onChangeText={isTimed ? onSecChange : onRepsChange}
-          onStep={dir => onAdjustAmount(dir * (isTimed ? 5 : 1))}
+          onStep={dir => onAdjustAmount(dir * (isTimed ? 5 : isCardio ? 0.5 : 1))}
           decrementLabel={t("live.dec", { label: amountLabel })}
           incrementLabel={t("live.inc", { label: amountLabel })}
         />
       </View>
 
-      <View style={styles.chipBlock}>
+      {!isCardio && <><View style={styles.chipBlock}>
         <AppText variant="eyebrow">{t("live.rir")}</AppText>
         <View style={styles.rirRow}>
           {RIR_VALUES.map(v => (
@@ -174,12 +177,13 @@ export const ManualSetForm = React.memo(function ManualSetForm({
             />
           ))}
         </View>
-      </View>
+      </View></>}
 
       <Button
         variant="secondary"
         icon="checkmark-circle-outline"
         label={t("mobile.save_set")}
+        disabled={!selectedEx}
         onPress={onSaveSet}
       />
     </View>

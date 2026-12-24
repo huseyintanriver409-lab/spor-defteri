@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { showAlert } from "../../src/components/showAlert";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { MoveLibrary } from "../../src/components/moves/MoveLibrary";
 import { t } from "@spor-defteri/core/i18n";
 import { programName, type NamedProgram } from "@spor-defteri/core/programs";
 import { programItems } from "@spor-defteri/core/program-data";
@@ -26,7 +27,8 @@ export default function Programs() {
   const [allowEdit] = useState(() => createTapGuard());
   const [allowCopy] = useState(() => createTapGuard());
   const [openId, setOpenId] = useState<string | null>(null);
-  const [section, setSection] = useState<"programs" | "plan">("programs");
+  const { section: requested } = useLocalSearchParams<{ section?: string }>();
+  const section = requested === "moves" || requested === "plan" ? requested : "programs";
   const meta = useMemo(() => createExerciseMeta(state), [state]);
   const day = useFocusedNow("day");
   const mapIds = useMemo(() => programsWithMap(state, meta, new Date(day)), [state, meta, day]);
@@ -75,11 +77,11 @@ export default function Programs() {
   return (
     <View style={{ flex: 1, paddingBottom: state.live ? 80 : 0 }}>
       <View style={{ paddingHorizontal: space.lg, paddingVertical: space.sm }}>
-        <Choices items={["programs", "plan"] as const} value={section}
-          label={id => t(id === "plan" ? "html.seg_plan" : "html.seg_programs")}
-          choose={id => { if (id === "plan") setUndo(null); setSection(id); }} />
+        <Choices items={["programs", "plan", "moves"] as const} value={section}
+          label={id => t(id === "moves" ? "bodymap.moves" : id === "plan" ? "html.seg_plan" : "html.seg_programs")}
+          choose={id => { setUndo(null); router.setParams({ section: id }); }} />
       </View>
-      {section === "plan" ? <WeeklyPlan day={day} add={add} /> : <FlatList
+      {section === "moves" ? <MoveLibrary meta={meta} /> : section === "plan" ? <WeeklyPlan day={day} add={add} /> : <FlatList
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg, flexGrow: 1 }}
         data={programs}
         keyExtractor={item => item.id}
@@ -129,7 +131,7 @@ export default function Programs() {
           </Card>
         )}
       />}
-      {undo && (
+      {section === "programs" && undo && (
         <View style={{ backgroundColor: palette.cardAlt, flexDirection: "row", alignItems: "center", padding: space.sm }}>
           <AppText accessibilityLiveRegion="polite" numberOfLines={2} style={{ flex: 1 }}>
             {t("programs.deleted", { name: undo.name })}

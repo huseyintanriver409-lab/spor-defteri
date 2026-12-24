@@ -1,11 +1,10 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-    Modal,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   View,
 } from "react-native";
 import { showAlert } from "../../src/components/showAlert";
@@ -25,10 +24,10 @@ import {
   ListRow,
   SectionTitle,
 } from "../../src/components/ui";
+import { SwitchRow } from "../../src/components/settings/SwitchRow";
 import { SyncCard } from "../../src/components/settings/SyncCard";
 import { radius, space, TOUCH, type ThemeMode } from "../../src/theme";
-
-const REST_OPTIONS = [60, 90, 120, 150, 180];
+import { BodyPreferences, LinkRow, TrainingPreferences } from "../../src/components/profile/Preferences";
 
 interface PendingImport {
   rawJson: string;
@@ -167,7 +166,6 @@ export default function SettingsScreen() {
     );
   };
 
-  const currentRest = typeof state.rest === "number" ? state.rest : 90;
   const autoRest = state.autoRest !== false;
   const keepAwake = state.prefs?.wake !== false;
   const hapticsEnabled = state.prefs?.haptics !== false;
@@ -208,41 +206,20 @@ export default function SettingsScreen() {
     >
       <SyncCard />
 
-      {/* 1. JSON Yedekleme */}
-      <SectionTitle label={t("mobile.json_backup")} />
-      <Card style={styles.card}>
-        <AppText variant="small" style={{ color: palette.textMuted }}>
-          {t("mobile.backup_counts", {
-            e: state.entries.length,
-            s: state.sessions.length,
-            p: state.programs.length,
-          })}
-        </AppText>
-
-        <View style={styles.btnRow}>
-          <Button
-            label={t("mobile.export")}
-            variant="primary"
-            icon={busy ? undefined : "share-outline"}
-            onPress={handleExportJson}
-            disabled={busy}
-            style={styles.flexBtn}
-          />
-          <Button
-            label={t("mobile.import")}
-            variant="secondary"
-            icon="download-outline"
-            onPress={handlePickImportJson}
-            disabled={busy}
-            style={styles.flexBtn}
-          />
-        </View>
-        {busy ? (
-          <ActivityIndicator color={palette.textMuted} size="small" />
-        ) : null}
+      <BodyPreferences />
+      <SectionTitle label={t("html.train_settings_title")} />
+      <Card style={styles.cardNoBottomGap}>
+        <TrainingPreferences />
+        <SwitchRow connected busy={false} title={t("html.auto_rest")} value={autoRest} onToggle={setAutoRest} />
+        <SwitchRow connected busy={false} title={t("mobile.keep_awake")} value={keepAwake} onToggle={setKeepAwake} />
+        <SwitchRow connected busy={false} title={t("html.haptic")} value={hapticsEnabled} onToggle={setHapticsEnabled} />
+        <LinkRow title={t("profile.equipment")} href="/equipment" />
+      </Card>
+      <Card>
+        <LinkRow title={t("html.profile_tools")} href="/tools" first />
+        <LinkRow title={t("profile.baseline")} href="/baseline" />
       </Card>
 
-      {/* 2. Dil & Tema */}
       <SectionTitle label={t("mobile.appearance_lang")} />
       <Card style={styles.card}>
         <View style={styles.prefBlock}>
@@ -278,89 +255,55 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
-      {/* 3. Antrenman Tercihleri */}
-      <SectionTitle label={t("html.train_settings_title")} />
-      <Card style={styles.cardNoBottomGap}>
-        <View style={styles.prefBlock}>
-          <AppText variant="eyebrow">{t("mobile.rest_default")}</AppText>
-          <View style={styles.chipWrapRow}>
-            {REST_OPTIONS.map(sec => (
-              <Chip
-                key={sec}
-                label={`${sec} ${t("log.u_sec")}`}
-                selected={currentRest === sec}
-                tone="accent"
-                onPress={() =>
-                  updateState(draft => {
-                    draft.rest = sec;
-                  })
-                }
-              />
-            ))}
-          </View>
+      <SectionTitle label={t("html.profile_backup")} />
+      <Card style={styles.card}>
+        <AppText variant="small" style={{ color: palette.textMuted }}>
+          {t("mobile.backup_counts", {
+            e: state.entries.length,
+            s: state.sessions.length,
+            p: state.programs.length,
+          })}
+        </AppText>
+
+        <View style={styles.btnRow}>
+          <Button
+            label={t("mobile.export")}
+            variant="primary"
+            icon={busy ? undefined : "share-outline"}
+            onPress={handleExportJson}
+            disabled={busy}
+            style={styles.flexBtn}
+          />
+          <Button
+            label={t("mobile.import")}
+            variant="secondary"
+            icon="download-outline"
+            onPress={handlePickImportJson}
+            disabled={busy}
+            style={styles.flexBtn}
+          />
         </View>
-
-        <ListRow
-          title={t("html.auto_rest")}
-          onPress={() => setAutoRest(!autoRest)}
-          style={styles.switchRow}
-          right={
-            <Switch
-              value={autoRest}
-              onValueChange={setAutoRest}
-              accessibilityLabel={t("html.auto_rest")}
-              thumbColor={palette.text}
-              trackColor={{ false: palette.border, true: palette.primary }}
-            />
-          }
-        />
-
-        <ListRow
-          title={t("mobile.keep_awake")}
-          onPress={() => setKeepAwake(!keepAwake)}
-          style={styles.switchRow}
-          right={
-            <Switch
-              value={keepAwake}
-              onValueChange={setKeepAwake}
-              accessibilityLabel={t("mobile.keep_awake")}
-              thumbColor={palette.text}
-              trackColor={{ false: palette.border, true: palette.primary }}
-            />
-          }
-        />
-
-        <ListRow
-          title={t("html.haptic")}
-          onPress={() => setHapticsEnabled(!hapticsEnabled)}
-          style={styles.switchRow}
-          right={
-            <Switch
-              value={hapticsEnabled}
-              onValueChange={setHapticsEnabled}
-              accessibilityLabel={t("html.haptic")}
-              thumbColor={palette.text}
-              trackColor={{ false: palette.border, true: palette.primary }}
-            />
-          }
-        />
+        {busy ? (
+          <ActivityIndicator color={palette.textMuted} size="small" />
+        ) : null}
       </Card>
 
-      {/* 4. Geliştirici (başlıksız, soluk ve küçük tek satır) */}
-      <Pressable
-        onPress={() => router.push("/f0-smoke" as Href)}
-        accessibilityRole="button"
-        accessibilityLabel={t("mobile.dev_drive_probe")}
-        style={({ pressed }) => [
-          styles.devRow,
-          pressed && { backgroundColor: palette.cardAlt },
-        ]}
-      >
-        <AppText variant="small" style={{ color: palette.textMuted }}>
-          {t("mobile.dev_drive_probe")}
-        </AppText>
-        <Ionicons name="chevron-forward" size={14} color={palette.textMuted} />
-      </Pressable>
+      {__DEV__ && (
+        <Pressable
+          onPress={() => router.push("/f0-smoke" as Href)}
+          accessibilityRole="button"
+          accessibilityLabel={t("mobile.dev_drive_probe")}
+          style={({ pressed }) => [
+            styles.devRow,
+            pressed && { backgroundColor: palette.cardAlt },
+          ]}
+        >
+          <AppText variant="small" style={{ color: palette.textMuted }}>
+            {t("mobile.dev_drive_probe")}
+          </AppText>
+          <Ionicons name="chevron-forward" size={14} color={palette.textMuted} />
+        </Pressable>
+      )}
 
       {/* İçe Aktarma Onay Modalı (Birleştir / Değiştir) */}
       <Modal
@@ -460,14 +403,7 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
   },
   chipRow: { flexDirection: "row", gap: space.xs },
-  chipWrapRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.xs,
-    paddingBottom: space.sm,
-  },
   flexChip: { flex: 1 },
-  switchRow: { minHeight: TOUCH },
   devRow: {
     minHeight: TOUCH,
     flexDirection: "row",

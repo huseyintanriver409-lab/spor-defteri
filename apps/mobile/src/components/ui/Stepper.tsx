@@ -75,7 +75,8 @@ export function Stepper({
       {button(-1, decrementLabel ?? `${label} −`)}
       {/* Android'de taşan TextInput kaydırma hareketini yutar; odakta değilken dokunuş sayfaya kalır. */}
       <Pressable accessible={false} style={styles.middle} onPress={() => input.current?.focus()}>
-        <View pointerEvents={focused ? "auto" : "none"}>
+        {/* collapsable: pointerEvents değişince kutu düzleştirilirse alan yeniden bağlanır, odak ilk alana kaçar. */}
+        <View collapsable={false} pointerEvents={focused ? "auto" : "none"}>
           <TextInput
             ref={input}
             value={value}

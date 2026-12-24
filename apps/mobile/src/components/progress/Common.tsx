@@ -28,7 +28,7 @@ export function Choices<T extends string>({ items, value, label, choose }: {
 
 export function Empty() {
   const router = useRouter();
-  return <Button label={t("stats.add_workout")} icon="add" onPress={() => router.navigate("/")} />;
+  return <Button label={t("html.nav_home")} icon="home-outline" onPress={() => router.navigate("/")} />;
 }
 
 export function Stats({ values }: { values: [string, string][] }) {

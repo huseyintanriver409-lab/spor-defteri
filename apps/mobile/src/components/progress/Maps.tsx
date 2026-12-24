@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
+import { router, type Href } from "expo-router";
+import { rankText } from "../../store/moveLibrary";
 import { useFocusedNow } from "./useFocusedNow";
 import { bodyModel } from "@spor-defteri/core/body-model";
 import { shortDate, ymd } from "@spor-defteri/core/dates";
@@ -11,7 +13,7 @@ import type { ExerciseMeta } from "../../store/exerciseMuscles";
 import { muscleDetail, recovery, recoveryMap, weekLoad, weeklyTiers, weekSummary } from "../../store/progressStats";
 import { BodyLegend, BodyMap, ModelToggle, paintedTiers, type Tiers } from "../body";
 import { AppText, Button, IconButton, ListRow, SectionTitle } from "../ui";
-import { Choices, Empty, Sheet, Stats, styles } from "./Common";
+import { Choices, Sheet, Stats, styles } from "./Common";
 import { durText, fmt, selectedWeek } from "./logic";
 
 type Props = { meta: ExerciseMeta; now: number; readyMap?: ReturnType<typeof recoveryMap> };
@@ -24,7 +26,6 @@ export function Maps({ meta, week }: { meta: ExerciseMeta; week: boolean }) {
 function Fatigue({ meta, now }: Props) {
   const { state, lang, updateState } = useAppStore();
   const data = useMemo(() => recovery(state, meta, now), [state, meta, now, lang]);
-  if (!state.entries.length) return <Empty />;
   return <>
     <View style={styles.row}>
       <AppText variant="title" style={{ flex: 1 }}>{data.summary.label}</AppText>
@@ -64,7 +65,8 @@ function Week({ meta, now }: Props) {
         <Stats values={[[tCount("html.stat_days", yoga.goal.days), fmt(yoga.goal.days)],
           [t("html.y_min"), fmt(yoga.minutes)], [t("html.y_poses"), fmt(yoga.poses)]]} />
       </>}
-    </> : <Empty />}
+    </> : <Button label={t("stats.add_workout")} icon="add" onPress={() =>
+      router.push({ pathname: "/log", params: { date: offset ? ymd(start) : ymd(new Date(now)) } } as unknown as Href)} />}
   </>;
 }
 
@@ -85,7 +87,6 @@ function MapView({ tiers, meta, now, kind, readyMap, sorenessMuscles }: Props & 
 function MuscleSheet({ muscles, meta, now, close, readyMap }: Props & { muscles: string[]; close: () => void }) {
   const { state, lang } = useAppStore();
   const [muscle, choose] = useState(muscles[0]);
-  const [expanded, expand] = useState(false);
   const map = useMemo(() => readyMap ?? recoveryMap(state, meta, now), [readyMap, state, meta, now]);
   const { r, tier, list, programs } = useMemo(() => muscleDetail(state, muscle, meta, now, map),
     [state, muscle, meta, now, map, lang]);
@@ -94,20 +95,22 @@ function MuscleSheet({ muscles, meta, now, close, readyMap }: Props & { muscles:
     : t("bodymap.days_hours", { d: fmt(Math.floor(hours / 24)), h: fmt(hours % 24) });
   const rows = useMemo(() => [
     ...programs.map(({ p, sets }) => ({ title: programName(p), value: t("bodymap.sets_n", { n: fmt(sets) }) })),
-    ...(expanded ? list : list.slice(0, 4)).map(({ name }) => ({ title: name, value: "" })),
-  ], [programs, list, expanded, lang]);
+    ...list.slice(0, 4).map(row => ({ title: row.name, value: rankText(row) })),
+  ], [programs, list, lang]);
   return <Sheet title={muscleLabel(muscle)} close={close}>
     {muscles.length > 1 && <Choices items={muscles} label={muscleLabel} value={muscle}
-      choose={id => { choose(id); expand(false); }} />}
+      choose={choose} />}
     <AppText variant="semi">{r ? t("muscles.fatigue_" + tier) : t("bodymap.not_trained")}
       {hours > 0 ? " · " + remaining : ""}</AppText>
     <FlatList key={muscle} data={rows} keyExtractor={(_, i) => String(i)}
       renderItem={({ item, index }) => <>
         {index === 0 && programs.length > 0 && <SectionTitle label={t("bodymap.in_programs")} />}
         {index === programs.length && <SectionTitle label={t("bodymap.moves")} />}
-        <ListRow title={item.title} right={item.value ? <AppText>{item.value}</AppText> : null} />
+        <ListRow title={item.title} subtitle={item.value} />
       </>}
-      ListFooterComponent={!expanded && list.length > 4
-        ? <Button variant="secondary" label={t("ui.all_lbl")} onPress={() => expand(true)} /> : undefined} />
+      ListFooterComponent={<Button label={t("moves.all")} onPress={() => {
+        close();
+        router.push({ pathname: "/muscle", params: { m: muscle, alts: muscles.join(",") } } as unknown as Href);
+      }} />} />
   </Sheet>;
 }

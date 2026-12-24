@@ -1,63 +1,23 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
-import { AppState, View } from "react-native";
-import { useFocusEffect } from "expo-router";
-import { setGender } from "@spor-defteri/core/body-model";
+import React, { useMemo } from "react";
+import { View } from "react-native";
+import { useRouter } from "expo-router";
 import { t } from "@spor-defteri/core/i18n";
 import { useAppStore } from "../../store/AppStoreContext";
 import { power } from "../../store/progressStats";
-import { AppText, SectionTitle, Stepper } from "../ui";
-import { Choices, Empty, styles } from "./Common";
+import { AppText, SectionTitle, Button } from "../ui";
+import { Empty, styles } from "./Common";
 import { fmt } from "./logic";
 
-const genders: Record<string, string> = { m: "html.gender_male", f: "html.gender_female", o: "html.gender_other" };
-
-function WeightInput() {
-  const { state, updateState } = useAppStore();
-  const [draft, setDraft] = useState<string | null>(null);
-  const pending = useRef<string | null>(null);
-  const commit = useCallback(() => {
-    if (pending.current === null) return;
-    const value = pending.current.replace(",", ".").replace(/\.$/, "");
-    pending.current = null;
-    setDraft(null);
-    updateState(s => { s.profile.bw = value; });
-  }, [updateState]);
-
-  useFocusEffect(useCallback(() => {
-    const listener = AppState.addEventListener("change", status => {
-      if (status !== "active") commit();
-    });
-    return () => { listener.remove(); commit(); };
-  }, [commit]));
-
-  return <Stepper label={t("html.body_weight")} value={draft ?? state.profile.bw}
-    onChangeText={text => {
-      if (!/^\d*(?:[.,]\d*)?$/.test(text) || !Number.isFinite(Number(text.replace(",", ".")))) return;
-      pending.current = text;
-      setDraft(text);
-    }}
-    onCommit={commit}
-    onStep={dir => {
-      const base = parseFloat((pending.current ?? state.profile.bw).replace(",", ".")) || 70;
-      pending.current = String(Math.max(0, Math.round((base + dir * 0.5) * 10) / 10));
-      commit();
-    }} />;
-}
-
 export function Power() {
-  const { state, updateState, palette } = useAppStore();
-  const { bw, score, level, lifts } = useMemo(() => power(state), [state]);
-  const automatic = useMemo(() => state.body.some(b => !!b.weight), [state]);
+  const router = useRouter();
+  const { state, palette } = useAppStore();
+  const { bw, missingSex, score, level, lifts } = useMemo(() => power(state), [state]);
+  const complete = <Button label={t("profile.complete")} onPress={() => router.navigate("/settings")} />;
+  if (!bw) return complete;
   if (!state.entries.length) return <Empty />;
   return <>
-    <SectionTitle label={t("html.sex_label")} />
-    <Choices items={Object.keys(genders)} label={id => t(genders[id])} value={state.profile.sex}
-      choose={id => updateState(s => setGender(s, id))} />
-    {automatic ? <View style={styles.row}>
-      <AppText variant="muted" style={{ flex: 1 }}>{t("html.bodyweight_label")}</AppText>
-      <AppText variant="title">{t("stats.kg_val", { n: fmt(bw) })}</AppText>
-    </View> : <WeightInput />}
-    {!bw ? null : score === null ? <AppText variant="muted">{t("stats.log_1_10")}</AppText> : <>
+    {missingSex && complete}
+    {score === null ? <AppText variant="muted">{t("stats.log_1_10")}</AppText> : <>
       <SectionTitle label={t("stats.power_score")} />
       <View style={styles.row}>
         <AppText variant="display">{fmt(score)}</AppText>

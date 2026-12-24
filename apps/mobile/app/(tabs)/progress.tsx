@@ -1,3 +1,4 @@
+import { BodySummary } from "../../src/components/profile/BodySummary";
 import React, { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { t } from "@spor-defteri/core/i18n";
@@ -10,10 +11,10 @@ import { Records } from "../../src/components/progress/Records";
 import { Power } from "../../src/components/progress/Power";
 
 const labels = { recovery: "home.recovery", week: "html.prog_week", movement: "html.prog_hist",
-  records: "html.prog_rec", power: "html.prog_power" };
+  records: "html.prog_rec", power: "html.prog_power", body: "html.prog_body" };
 type Section = keyof typeof labels;
 const all = Object.keys(labels) as Section[];
-const yoga: Section[] = ["week", "movement"];
+const yoga: Section[] = ["week", "movement", "body"];
 
 export default function Progress() {
   const { state } = useAppStore();
@@ -31,6 +32,7 @@ export default function Progress() {
     }} /> : <ScrollView key={section} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ gap: 16, paddingBottom: bottom }}>
       {section === "movement" ? <Movement meta={meta} exercise={exercise} select={setExercise} />
+        : section === "body" ? <BodySummary />
         : section === "power" ? <Power />
         : <Maps meta={meta} week={section === "week"} />}
     </ScrollView>}

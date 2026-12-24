@@ -40,10 +40,10 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: t("mobile.tab_log"),
+            title: t("mhome.home"),
             tabBarIcon: ({ color, size }) => (
               <Ionicons
-                name="barbell-outline"
+                name="home-outline"
                 size={size}
                 color={typeof color === "string" ? color : palette.textMuted}
               />
@@ -53,10 +53,23 @@ export default function TabsLayout() {
         <Tabs.Screen
           name="programs"
           options={{
-            title: t("html.seg_programs"),
+            title: t("html.nav_train"),
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name="list-outline" size={size}
+              <Ionicons name="barbell-outline" size={size}
                 color={typeof color === "string" ? color : palette.textMuted} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="history"
+          options={{
+            title: t("html.nav_history"),
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons
+                name="calendar-outline"
+                size={size}
+                color={typeof color === "string" ? color : palette.textMuted}
+              />
             ),
           }}
         />
@@ -71,25 +84,12 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="history"
-          options={{
-            title: t("html.btn_calendar"),
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="calendar-outline"
-                size={size}
-                color={typeof color === "string" ? color : palette.textMuted}
-              />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="settings"
           options={{
-            title: t("html.profile_settings"),
+            title: t("html.nav_profile"),
             tabBarIcon: ({ color, size }) => (
               <Ionicons
-                name="settings-outline"
+                name="person-outline"
                 size={size}
                 color={typeof color === "string" ? color : palette.textMuted}
               />

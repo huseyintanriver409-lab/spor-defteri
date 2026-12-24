@@ -52,6 +52,7 @@ export const DateNav = React.memo(function DateNav({
         icon="chevron-forward"
         color={palette.text}
         accessibilityLabel={t("live.inc", { label: dateLabel })}
+        disabled={selectedDate >= today}
         onPress={onNext}
       />
     </View>

@@ -10,6 +10,8 @@ import { LoggedSets } from "../src/components/live/LoggedSets";
 import { RestBar } from "../src/components/live/RestBar";
 import { SetEntry, type SetType } from "../src/components/live/SetEntry";
 import { WarmupGuide } from "../src/components/live/WarmupGuide";
+import { ExerciseNote, HistoryHint, PlatesHint } from "../src/components/live/LiveHelp";
+import { liveSuggest } from "../src/store/liveSuggest";
 import { parseNum } from "../src/components/live/values";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +31,7 @@ import {
   startWarmupStep,
   type WorkBackup,
 } from "../src/store/warmupFlow";
+import { readSet } from "../src/store/setText";
 import { createTapGuard } from "../src/store/tapGuard";
 import { ExercisePickerModal } from "../src/components/ExercisePickerModal";
 import { ensureNotificationPermission } from "../src/notifications/restTimer";
@@ -54,7 +57,7 @@ export default function LiveWorkoutScreen() {
 }
 
 const Workout = React.memo(function Workout({
-  state, palette, stopRest, addExerciseToLive, completeLiveSet,
+  state, palette, lang, stopRest, addExerciseToLive, completeLiveSet,
   finishLiveSession, deleteEntrySet, updateState,
 }: WorkoutProps) {
   const router = useRouter();
@@ -64,9 +67,9 @@ const Workout = React.memo(function Workout({
   const [pickerVisible, setPickerVisible] = useState(false);
   const [notifGranted, setNotifGranted] = useState<boolean | null>(null);
 
-  const [weightStr, setWeightStr] = useState("60");
-  const [repsStr, setRepsStr] = useState("10");
-  const [secStr, setSecStr] = useState("45");
+  const [weightStr, setWeightStr] = useState("");
+  const [repsStr, setRepsStr] = useState("");
+  const [secStr, setSecStr] = useState("");
   const [rir, setRir] = useState<number | null>(2);
   const [setType, setSetType] = useState<SetType>("");
   const [workBackup, setWorkBackup] = useState<WorkBackup | null>(null);
@@ -93,36 +96,6 @@ const Workout = React.memo(function Workout({
   const activeItem = live?.items?.[live.idx] ?? live?.items?.[0] ?? null;
   const activeEx = activeItem?.ex ?? "";
 
-  // Hareket değişince son kayıttan otomatik doldur
-  useEffect(() => {
-    if (!activeEx) return;
-    let latestTs = -1;
-    let found: WorkSet | null = null;
-    for (const e of state.entries) {
-      if (e.ex !== activeEx || !Array.isArray(e.sets) || e.sets.length === 0) {
-        continue;
-      }
-      const ts = typeof e.ts === "number" ? e.ts : 0;
-      if (ts >= latestTs) {
-        latestTs = ts;
-        const sets = e.sets as WorkSet[];
-        const lastWork = [...sets].reverse().find(s => s.t !== "w");
-        found = lastWork ?? sets[sets.length - 1];
-      }
-    }
-    if (found) {
-      if (found.w != null) setWeightStr(String(found.w));
-      if (found.sec != null && Number(found.sec) > 0) {
-        setSecStr(String(found.sec));
-      } else if (found.r != null) {
-        setRepsStr(String(found.r));
-      }
-      setRir(found.rir != null && found.rir !== "" ? Number(found.rir) : 2);
-    }
-    setSetType("");
-    setWorkBackup(null);
-  }, [activeEx]);
-
   const doneByEx = useMemo(() => {
     const map = new Map<string, number>();
     if (!live) return map;
@@ -138,8 +111,8 @@ const Workout = React.memo(function Workout({
     return live.items.every(it => (doneByEx.get(it.ex) ?? 0) >= targetSets(it));
   }, [live, doneByEx]);
 
-  const { isTimed, isCardio, barWeight } = useMemo(() => {
-    if (!activeEx) return { isTimed: false, isCardio: false, barWeight: 0 };
+  const { isTimed, isCardio, isYoga, barWeight } = useMemo(() => {
+    if (!activeEx) return { isTimed: false, isCardio: false, isYoga: false, barWeight: 0 };
     const resolved = resolveExerciseName(activeEx);
     const customItem = state.custom.find(c => c.name === activeEx);
     const cardio =
@@ -172,8 +145,29 @@ const Workout = React.memo(function Workout({
           : requirementOf(activeEx, customEquip)?.need.includes("barbell")
             ? 20
             : 0;
-    return { isTimed: timed, isCardio: cardio, barWeight: bar };
+    return { isTimed: timed, isCardio: cardio, isYoga: yoga, barWeight: bar };
   }, [activeEx, state.custom, state.exPrefs]);
+
+  const suggestion = useMemo(() => live && activeItem ? liveSuggest(activeItem, live, {
+    entries: state.entries, baseline: state.baseline, inc: state.exPrefs?.[activeEx]?.inc,
+    step: state.exPrefs?.[activeEx]?.step, timed: isTimed, cardio: isCardio, yoga: isYoga,
+  }) : null, [live, activeItem, activeEx, state.entries, state.baseline, state.exPrefs, isTimed, isCardio, isYoga]);
+
+  // Not kaydı ve ısınma adımları taslağı sıfırlamasın.
+  const selection = live && activeItem ? JSON.stringify([live.sessionId, live.start, live.idx, activeEx]) : null;
+  const filled = React.useRef<string | null>(null);
+  React.useLayoutEffect(() => {
+    if (filled.current === selection) return;
+    filled.current = selection;
+    if (!suggestion) return;
+    const { weight, amount, rir } = suggestion.input;
+    setWeightStr(String(weight));
+    setSecStr(isTimed ? String(amount) : "");
+    setRepsStr(!isTimed && amount ? String(amount) : "");
+    setRir(rir);
+    setSetType("");
+    setWorkBackup(null);
+  }, [selection, suggestion, isTimed]);
 
   const activeEntry = useMemo(() => {
     if (!live || !activeEx) return null;
@@ -249,28 +243,16 @@ const Workout = React.memo(function Workout({
       setPickerVisible(true);
       return;
     }
+    const values = readSet(parseNum(weightStr), parseNum(isTimed ? secStr : repsStr), isTimed, isCardio);
+    if ("error" in values) return showAlert(t(values.error));
     if (!acceptTap()) return;
-    const w = parseNum(weightStr);
-    const loggedType = setType;
-    if (isTimed) {
-      const sec = Math.max(1, Math.round(parseNum(secStr)));
-      completeLiveSet({
-        ex: activeEx,
-        w,
-        sec,
-        rir,
-        t: loggedType || undefined,
-      });
-    } else {
-      const r = Math.max(1, Math.round(parseNum(repsStr)));
-      completeLiveSet({
-        ex: activeEx,
-        w,
-        r,
-        rir,
-        t: loggedType || undefined,
-      });
-    }
+    const loggedType = isCardio ? "" : setType;
+    completeLiveSet({
+      ex: activeEx,
+      ...values,
+      rir: isCardio ? null : rir,
+      t: loggedType || undefined,
+    });
 
     if (loggedType === "w") {
       if (workBackup) {
@@ -380,16 +362,25 @@ const Workout = React.memo(function Workout({
         {!activeItem ? (
           <Button variant="primary" label={t("mobile.add_exercise")} icon="add" onPress={openPicker} />
         ) : (
-          <SetEntry item={activeItem} done={activeDone}
-            weight={weightStr} onWeight={setWeightStr} timed={isTimed}
+          <SetEntry history={suggestion && <HistoryHint data={suggestion} cardio={isCardio} lang={lang} />}
+            item={activeItem} done={activeDone}
+            weightStep={suggestion?.weightStep ?? 2.5} weight={weightStr} onWeight={setWeightStr} timed={isTimed} cardio={isCardio}
             amount={isTimed ? secStr : repsStr} onAmount={isTimed ? setSecStr : setRepsStr}
             rir={rir} onRir={setRir} setType={setType} onType={handleSelectSetType}>
+            <PlatesHint weight={parseNum(weightStr)} bar={barWeight} available={state.plates} lang={lang} />
+            <ExerciseNote key={activeEx} note={state.exNotes?.[activeEx] ?? ""} onSave={text => {
+              updateState(draft => {
+                draft.exNotes ??= {};
+                if (text) draft.exNotes[activeEx] = text;
+                else delete draft.exNotes[activeEx];
+              });
+            }} />
             <WarmupGuide plan={warmPlan} done={warmDone} backup={workBackup}
               onSelect={handleSelectWarmup} onSkip={handleSkipWarmups} />
           </SetEntry>
         )}
         {activeItem && activeEntry && Array.isArray(activeEntry.sets) && activeEntry.sets.length > 0 && (
-          <LoggedSets sets={activeEntry.sets as WorkSet[]} entryId={String(activeEntry.id)}
+          <LoggedSets cardio={isCardio} sets={activeEntry.sets as WorkSet[]} entryId={String(activeEntry.id)}
             onDelete={confirmDeleteSet} />
         )}
         <View style={styles.footer}>

@@ -2,12 +2,14 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { t, tCount, type Lang } from "@spor-defteri/core/i18n";
 import type { WorkSet } from "@spor-defteri/core/training";
+import { setText } from "../../store/setText";
 import { space, TOUCH, type Palette } from "../../theme";
 import { AppText, Card, IconButton } from "../ui";
 
 export interface DayEntryItem {
   id: string;
   ex: string;
+  cardio: boolean;
   sets: WorkSet[];
 }
 
@@ -17,15 +19,6 @@ export interface DaySetsProps {
   palette: Palette;
   lang: Lang;
   onDeleteSet: (entryId: string, setIndex: number, exName: string) => void;
-}
-
-function formatSetValue(s: WorkSet): string {
-  const kg = t("log.u_kg");
-  if (s.sec != null && Number(s.sec) > 0) {
-    const w = s.w ? `${s.w} ${kg} · ` : "";
-    return `${w}${s.sec} ${t("log.u_sec")}`;
-  }
-  return `${s.w ?? 0} ${kg} × ${s.r ?? 0}`;
 }
 
 function typeBadgeLabel(type?: string): string | null {
@@ -82,7 +75,7 @@ export const DaySets = React.memo(function DaySets({
                       #{idx + 1}
                     </AppText>
                     <View style={styles.setValues}>
-                      <AppText variant="semi">{formatSetValue(s)}</AppText>
+                      <AppText variant="semi">{setText(s, entry.cardio)}</AppText>
                       {s.rir != null && s.rir !== "" && (
                         <AppText variant="eyebrow">
                           {t("live.rir")} {s.rir}

@@ -1,3 +1,8 @@
+import { planOccurrences } from "@spor-defteri/core/plan";
+import { createExerciseMeta } from "../../src/store/exerciseMuscles";
+import { setText } from "../../src/store/setText";
+import { streakNow } from "../../src/store/homeSummary";
+import { useFocusedNow } from "../../src/components/progress/useFocusedNow";
 import React, { useMemo, useState } from "react";
 import {
     Modal,
@@ -8,7 +13,7 @@ import {
 } from "react-native";
 import { showAlert } from "../../src/components/showAlert";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { MONTHS_LONG, niceDate, pad, ymd } from "@spor-defteri/core/dates";
 import { fmtNum, t } from "@spor-defteri/core/i18n";
 import { volume, type WorkSet } from "@spor-defteri/core/training";
@@ -74,11 +79,21 @@ export default function HistoryScreen() {
   } = useAppStore();
 
   const router = useRouter();
-  const now = new Date();
+  const now = new Date(useFocusedNow("day"));
   const today = ymd(now);
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth()); // 0..11
   const [selectedDate, setSelectedDate] = useState(today);
+
+  const streak = useMemo(() => streakNow(state, now), [state, today]);
+  const planned = useMemo(() => {
+    const first = ymd(new Date(viewYear, viewMonth, 1));
+    const last = ymd(new Date(viewYear, viewMonth + 1, 0));
+    const rows = planOccurrences(state.plan, state.programs as { id: string }[], first, last);
+    const done = new Set(state.entries.map(e => e.date));
+    return new Set(rows.map(row => row.date).filter(d => d >= today && !done.has(d)));
+  }, [state.plan, state.programs, state.entries, viewYear, viewMonth, today]);
+  const meta = useMemo(() => createExerciseMeta(state), [state]);
 
   // Süre düzenleme modalı
   const [editSession, setEditSession] = useState<SessionRecord | null>(null);
@@ -165,7 +180,7 @@ export default function HistoryScreen() {
   const totalVolume = useMemo(
     () =>
       dayEntries.reduce(
-        (acc, e) => acc + volume((e.sets as WorkSet[]) || []),
+        (acc, e) => acc + (meta.isCardio(String(e.ex)) ? 0 : volume((e.sets as WorkSet[]) || [])),
         0,
       ),
     [dayEntries],
@@ -300,6 +315,7 @@ export default function HistoryScreen() {
                 const dayNum = Number(dateStr.slice(8, 10));
                 const setsCount = setsByDate.get(dateStr) ?? 0;
                 const tier = intensityLevel(setsCount);
+                const scheduled = planned.has(dateStr);
                 const isSelected = dateStr === selectedDate;
                 const isToday = dateStr === today;
 
@@ -309,7 +325,7 @@ export default function HistoryScreen() {
                     onPress={() => setSelectedDate(dateStr)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={`${dayNum} ${MONTHS_LONG[viewMonth]}${isToday ? `, ${t("history.today")}` : ""}`}
+                    accessibilityLabel={`${dayNum} ${MONTHS_LONG[viewMonth]}${isToday ? `, ${t("history.today")}` : ""}${scheduled ? ", " + t("html.legend_planned") : ""}${setsCount ? ", " + t("html.legend_done") : ""}`}
                     style={({ pressed }) => [
                       styles.dayCell,
                       {
@@ -339,6 +355,8 @@ export default function HistoryScreen() {
                     >
                       {dayNum}
                     </AppText>
+                    {scheduled && <View style={[styles.planMark,
+                      { borderColor: isSelected ? palette.primaryText : palette.primary }]} />}
                     {setsCount > 0 && (
                       <View
                         style={[
@@ -357,6 +375,10 @@ export default function HistoryScreen() {
               })}
             </View>
           ))}
+        </View>
+        <View style={styles.legend}>
+          <AppText variant="small">━ {t("html.legend_done")}</AppText>
+          <AppText variant="small" style={{ color: palette.primary }}>◇ {t("html.legend_planned")}</AppText>
         </View>
       </Card>
 
@@ -487,22 +509,12 @@ export default function HistoryScreen() {
       )}
       {showMoves && (
       <Card style={styles.entriesCard}>
-        {dayEntries.length === 0 ? (
-          selectedDate <= today ? (
-            <Button
-              variant="secondary"
-              icon="add"
-              label={t("mobile.add_exercise")}
-              onPress={() =>
-                router.navigate({
-                  pathname: "/",
-                  params: { date: selectedDate, ts: Date.now() },
-                })
-              }
-              style={styles.emptyAction}
-            />
-          ) : null
-        ) : (
+        {selectedDate <= today && (
+          <Button variant="secondary" icon="add" label={t("mhome.add")}
+            onPress={() => router.push(`/log?date=${selectedDate}` as Href)}
+            style={styles.emptyAction} />
+        )}
+        {dayEntries.length > 0 && (
           <View>
             {dayEntries.map((entry, entryIdx) => (
               <View
@@ -521,10 +533,7 @@ export default function HistoryScreen() {
                   {String(entry.ex)}
                 </AppText>
                 {(entry.sets as WorkSet[]).map((s, idx) => {
-                  const main =
-                    s.sec != null && Number(s.sec) > 0
-                      ? `${s.w ? `${s.w} ${t("log.u_kg")} · ` : ""}${s.sec} ${t("log.u_sec")}`
-                      : `${s.w ?? 0} ${t("log.u_kg")} × ${s.r ?? 0}`;
+                  const main = setText(s, meta.isCardio(String(entry.ex)));
                   const metaParts: string[] = [];
                   if (s.rir != null && s.rir !== "") {
                     metaParts.push(`${t("live.rir")} ${s.rir}`);
@@ -566,6 +575,30 @@ export default function HistoryScreen() {
         )}
       </Card>
       )}
+
+      {streak && <Card style={{ gap: space.md }}>
+        <View style={styles.legend}>
+          <Ionicons name="flame" size={24} color={palette.primary} />
+          <AppText variant="semi">{t("streak.count_streak", { n: streak.count, adj: t("streak.adj_" + streak.kind) })}</AppText>
+        </View>
+        <View style={styles.legend}>
+          <AppText variant="small">{t("streak.longest", { n: streak.best,
+            unit: t("streak.unit_" + streak.kind + (streak.best === 1 ? "_one" : "")) })}</AppText>
+          <AppText variant="small">{t("mhome.freezes", { left: streak.freezesLeft, max: streak.freezes })}</AppText>
+        </View>
+        <View style={styles.legend}>
+          {streak.badges.map(b => {
+            const earned = streak.earned.includes(b);
+            return <View key={b} accessible accessibilityRole="image"
+              accessibilityLabel={t("streak.badge_title", { b, adj: t("streak.adj_" + streak.kind) })}
+              accessibilityState={{ selected: earned }} style={{ alignItems: "center" }}>
+              <Ionicons name={earned ? "ribbon" : "ribbon-outline"} size={24}
+                color={earned ? palette.primary : palette.textMuted} />
+              <AppText variant="small">{b}</AppText>
+            </View>;
+          })}
+        </View>
+      </Card>}
 
       {/* Süre Düzenleme Modalı */}
       <Modal
@@ -647,10 +680,13 @@ const styles = StyleSheet.create({
   gridRow: {
     flexDirection: "row",
   },
+  planMark: { position: "absolute", right: 4, top: 4, width: 7, height: 7,
+    borderWidth: 1.5, transform: [{ rotate: "45deg" }] },
+  legend: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: space.md },
   dayCell: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: TOUCH,
     borderWidth: 1.5,
     borderColor: "transparent",
     aspectRatio: 1,
